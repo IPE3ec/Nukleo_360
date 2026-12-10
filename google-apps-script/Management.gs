@@ -399,6 +399,14 @@ function handleAlmaManagementRequest_(data) {
     requireAlmaManagementAdmin_(identity);
     return listAlmaAccessRequests_();
   }
+  if (action === "listControlOpticRequests") {
+    requireAlmaManagementAdmin_(identity);
+    return listControlOpticRequests_();
+  }
+  if (action === "resolveControlOpticRequest") {
+    requireAlmaManagementAdmin_(identity);
+    return resolveControlOpticRequest_(identity, data);
+  }
   if (action === "listAccessUsers") {
     requireAlmaSuperadmin_(identity);
     return listAlmaAccessUsers_();
@@ -797,6 +805,51 @@ function listAlmaAccessRequests_() {
     })
     .sort(function (left, right) { return left.requestedAt.localeCompare(right.requestedAt); });
   return { success: true, requests: requests };
+}
+
+function getControlOpticApiUrl_() {
+  const configured = PropertiesService.getScriptProperties().getProperty("CONTROL_OPTICO_API_URL");
+  return String(configured || "https://script.google.com/macros/s/AKfycbwYRqR7jO5Le9Uwk2cqyy18yM7yaStqTDCbcdJLlt73D47amWY9bugcfx4IzDyLuqpu3w/exec").trim();
+}
+
+function listControlOpticRequests_() {
+  const url = getControlOpticApiUrl_();
+  if (!url) throw new Error("No se configuró CONTROL_OPTICO_API_URL.");
+  const response = UrlFetchApp.fetch(url + "?action=getPendingRequests", {
+    method: "get",
+    muteHttpExceptions: true,
+  });
+  if (response.getResponseCode() >= 400) throw new Error("Control Óptico no respondió correctamente.");
+  const parsed = JSON.parse(response.getContentText());
+  if (!parsed.success || !Array.isArray(parsed.pendientes)) throw new Error(parsed.error || "No se pudo obtener la lista de Control Óptico.");
+  return {
+    success: true,
+    requests: parsed.pendientes.map(function (item) {
+      return {
+        email: String(item.correo || "").trim().toLowerCase(),
+        name: String(item.nombre || "").trim(),
+        plan: String(item.plan || "").trim(),
+        amount: item.monto,
+      };
+    }).filter(function (item) { return item.email; }),
+  };
+}
+
+function resolveControlOpticRequest_(identity, data) {
+  const email = String(data.email || "").trim().toLowerCase();
+  const decision = String(data.decision || "");
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw new Error("El correo de Control Óptico no es válido.");
+  if (decision !== "approve" && decision !== "reject") throw new Error("La decisión de acceso no es válida.");
+  const accion = decision === "approve" ? "aprobar" : "rechazar";
+  const response = UrlFetchApp.fetch(getControlOpticApiUrl_() + "?action=approvePlan&correo=" + encodeURIComponent(email) + "&accion=" + encodeURIComponent(accion), {
+    method: "get",
+    muteHttpExceptions: true,
+  });
+  if (response.getResponseCode() >= 400) throw new Error("Control Óptico no respondió correctamente.");
+  const parsed = JSON.parse(response.getContentText());
+  if (!parsed.success) throw new Error(parsed.error || parsed.mensaje || "No se pudo actualizar la solicitud de Control Óptico.");
+  logAlmaManagementAction_(identity, "resolveControlOpticRequest", "controlOptic", email);
+  return { success: true, status: decision === "approve" ? "approved" : "rejected" };
 }
 
 function listAlmaAccessUsers_() {

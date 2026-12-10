@@ -74,6 +74,15 @@ El backend de Apps Script debe actualizarse con `google-apps-script/Management.g
 
 El enlace anterior `login.html` redirige a la entrada actual (`index.html`).
 
+## Controlar accesos de Control Óptico desde NUKLEO360
+
+Los perfiles administrador y superadministrador ven en el resumen de NUKLEO360 las solicitudes de plan pendientes de Control Óptico y pueden aprobarlas o rechazarlas desde esa misma interfaz.
+
+1. En Apps Script de NUKLEO360, agrega la propiedad `CONTROL_OPTICO_API_URL` con la URL `/exec` del backend de Control Óptico.
+2. Actualiza `Management.gs` o reemplaza `Code.gs` con la versión local completa y despliega una nueva versión.
+3. Las solicitudes se leen desde `getPendingRequests`; aprobar o rechazar usa `approvePlan`.
+4. Las decisiones quedan registradas en `ALMA_Auditoria` y solo pueden ejecutarlas administradores o superadministradores autenticados.
+
 ## Ejecutar en la computadora
 
 Los service workers y la instalación PWA requieren HTTPS o `localhost`; no abras `index.html` directamente como archivo. Desde esta carpeta ejecuta:

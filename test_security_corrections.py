@@ -102,6 +102,20 @@ class SecurityCorrectionsTests(unittest.TestCase):
         self.assertIn('accessRequestsLoading ? "…" : accessRequests.length', app)
         self.assertIn("requestSequence === accessRequestsRequestSequence && currentUser?.uid === userUid", app)
 
+    def test_control_optic_access_is_managed_from_nukleo360(self):
+        app = (ROOT / "app.js").read_text(encoding="utf-8")
+        code = (ROOT / "google-apps-script" / "Code.gs").read_text(encoding="utf-8")
+        management = (ROOT / "google-apps-script" / "Management.gs").read_text(encoding="utf-8")
+        self.assertIn("renderControlOpticRequestsPanel()", app)
+        self.assertIn('managementRequest("listControlOpticRequests")', app)
+        self.assertIn('managementRequest("resolveControlOpticRequest"', app)
+        self.assertIn('action === "listControlOpticRequests"', code)
+        self.assertIn('action === "resolveControlOpticRequest"', code)
+        self.assertIn("CONTROL_OPTICO_API_URL", code)
+        self.assertIn("getPendingRequests", code)
+        self.assertIn("approvePlan", code)
+        self.assertIn("CONTROL_OPTICO_API_URL", management)
+
     def test_client_primary_button_gradient_meets_wcag_aa_contrast(self):
         styles = (ROOT / "styles.css").read_text(encoding="utf-8")
         theme = styles.split('body[data-role-theme="client"] {', 1)[1].split("}", 1)[0]
