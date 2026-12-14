@@ -190,8 +190,12 @@ const MODULES = {
     fields: [
       { key: "application", label: "Aplicación", required: true, default: "IPE3 Control Óptico" },
       { key: "customer", label: "Cliente / óptica", required: true },
+      { key: "opticaId", label: "ID de la óptica en Control Óptico", required: true, hint: "Identificador usado en sus enlaces, por ejemplo optica_ID_DE_EJEMPLO." },
+      { key: "driveFolderId", label: "Carpeta Drive clínica (URL o ID)", required: true, hint: "Carpeta privada de esta óptica; el Apps Script desplegado debe tener permiso de edición." },
+      { key: "clinicalSpreadsheetId", label: "Hoja de historias clínicas (URL o ID)", required: true },
+      { key: "operationsSpreadsheetId", label: "Hoja de operaciones (URL o ID)", required: true },
       { key: "contactName", label: "Persona de contacto" },
-      { key: "email", label: "Correo electrónico", type: "email" },
+      { key: "email", label: "Correo de acceso / licencia", type: "email", required: true, hint: "Debe coincidir con el correo verificado usado para iniciar sesión en Control Óptico." },
       { key: "phone", label: "Teléfono", type: "tel" },
       { key: "plan", label: "Plan anual", type: "select", options: DEVELOPMENT_PLANS.map((plan) => plan.label), required: true },
       { key: "annualPrice", label: "Precio anual (USD)", type: "number", min: "240", step: "0.01", required: true },
@@ -361,9 +365,6 @@ let accessRequests = [];
 let accessRequestsLoading = false;
 let accessRequestsError = "";
 let accessRequestsRequestSequence = 0;
-let controlOpticRequests = [];
-let controlOpticRequestsLoading = false;
-let controlOpticRequestsError = "";
 let accessUsers = [];
 let accessUsersLoading = false;
 let accessUsersError = "";
@@ -1072,21 +1073,6 @@ async function loadAccessRequests() {
     }
   }
 
-  async function loadControlOpticRequests() {
-    if (!currentUser || !["superadmin", "admin"].includes(currentRole)) return;
-    controlOpticRequestsLoading = true;
-    controlOpticRequestsError = "";
-    if (activeView === "dashboard") render();
-    try {
-      const result = await managementRequest("listControlOpticRequests");
-      controlOpticRequests = Array.isArray(result.requests) ? result.requests : [];
-    } catch (error) {
-      controlOpticRequestsError = error.message || "No se pudieron cargar las solicitudes de Control Óptico.";
-    } finally {
-      controlOpticRequestsLoading = false;
-      if (activeView === "dashboard") render();
-    }
-  }
 }
 
 async function loadAccessUsers() {
@@ -1156,24 +1142,6 @@ async function resolveAccessRequest(button) {
     await loadAccessRequests();
   } catch (error) {
     notify(`No se pudo resolver la solicitud: ${error.message}`, true);
-    button.disabled = false;
-  }
-}
-
-async function resolveControlOpticRequest(button) {
-  const email = String(button.dataset.email || "").trim().toLowerCase();
-  const decision = button.dataset.decision;
-  if (!email || !["approve", "reject"].includes(decision)) return;
-  if (!window.confirm(`¿${decision === "approve" ? "aprobar" : "rechazar"} el acceso de ${email} en Control Óptico?`)) return;
-
-  button.disabled = true;
-  try {
-    const result = await managementRequest("resolveControlOpticRequest", { email, decision });
-    notify(result.success ? `Solicitud de Control Óptico ${decision === "approve" ? "aprobada" : "rechazada"}: ${email}.` : "No se pudo actualizar la solicitud.", !result.success);
-    await loadControlOpticRequests();
-  } catch (error) {
-    notify(error.message || "No se pudo actualizar la solicitud de Control Óptico.", true);
-  } finally {
     button.disabled = false;
   }
 }
@@ -1354,10 +1322,7 @@ async function handleAuthenticatedUser(user) {
     if (requestedView) history.replaceState(null, "", location.pathname);
     startNotificationPolling();
     void registerPushAfterLogin();
-    if (["superadmin", "admin"].includes(currentRole)) {
-      void loadAccessRequests();
-      void loadControlOpticRequests();
-    }
+    if (["superadmin", "admin"].includes(currentRole)) void loadAccessRequests();
     if (["superadmin", "admin"].includes(currentRole)) {
       void loadLocalProductCatalog();
       await loadCompanyCatalog();
@@ -1517,32 +1482,6 @@ function renderAccessRequestsPanel() {
     </section>`;
 }
 
-function renderControlOpticRequestsPanel() {
-  if (!["superadmin", "admin"].includes(currentRole)) return "";
-  const body = controlOpticRequestsLoading
-    ? '<p class="dashboard-empty" role="status">Cargando solicitudes de Control Óptico…</p>'
-    : controlOpticRequestsError
-      ? `<p class="access-request-error" role="alert">${escapeHtml(controlOpticRequestsError)}</p>`
-      : controlOpticRequests.length
-        ? `<div class="access-request-list">${controlOpticRequests.map((request) => `
-            <article class="access-request-row">
-              <span class="access-request-copy"><strong>${escapeHtml(request.name || "Sucursal pendiente")}</strong><small>${escapeHtml(request.email)} · ${escapeHtml(request.plan || "Plan pendiente")} · ${escapeHtml(request.amount ? "$" + request.amount : "")}</small></span>
-              <span class="access-request-actions">
-                <button class="button button-primary access-request-approve" data-action="resolve-control-optic-request" data-decision="approve" data-email="${escapeHtml(request.email)}" type="button">Aprobar en Control Óptico</button>
-                <button class="text-button danger" data-action="resolve-control-optic-request" data-decision="reject" data-email="${escapeHtml(request.email)}" type="button">Rechazar</button>
-              </span>
-            </article>`).join("")}</div>`
-        : '<p class="dashboard-empty">No hay solicitudes de Control Óptico pendientes.</p>';
-  return `
-    <section class="panel access-requests-panel">
-      <div class="panel-heading">
-        <div><h2>Control Óptico <span class="access-request-count">${controlOpticRequestsLoading ? "…" : controlOpticRequests.length}</span></h2><p>Solicitudes de planes y activaciones pendientes en el sistema de ópticas.</p></div>
-        <button class="text-button" data-action="refresh-control-optic-requests" type="button">Actualizar</button>
-      </div>
-      <div class="access-request-body">${body}</div>
-    </section>`;
-}
-
 function renderAccessUsers() {
   const query = accessUsersQuery.trim().toLocaleLowerCase("es");
   const users = accessUsers.filter((user) => {
@@ -1640,7 +1579,6 @@ function renderDashboard(query = "", isRolePreview = false) {
       <button class="button button-primary" data-action="new" type="button"><span aria-hidden="true">+</span> Crear registro</button>
     </div>
     ${["superadmin", "admin"].includes(currentRole) ? renderAccessRequestsPanel() : ""}
-    ${["superadmin", "admin"].includes(currentRole) ? renderControlOpticRequestsPanel() : ""}
     ${currentRole === "superadmin" ? renderDashboardPreviewControls() : ""}
     <section class="stats-grid dashboard-kpis" aria-label="Indicadores generales">
       <article class="stat-card"><div class="stat-top"><span>Clientes</span><span class="stat-icon">◉</span></div><strong class="stat-value">${data.clients.length}</strong><span class="stat-hint">registrados</span></article>
@@ -3934,11 +3872,9 @@ content.addEventListener("click", (event) => {
   }
   if (target.dataset.action === "print-quote") printQuoteAsPdf();
   if (target.dataset.action === "refresh-access-requests") void loadAccessRequests();
-  if (target.dataset.action === "refresh-control-optic-requests") void loadControlOpticRequests();
   if (target.dataset.action === "refresh-access-users") void loadAccessUsers();
   if (target.dataset.action === "delete-auth-user") void deleteFirebaseAuthUser(target);
   if (target.dataset.action === "resolve-access-request") void resolveAccessRequest(target);
-  if (target.dataset.action === "resolve-control-optic-request") void resolveControlOpticRequest(target);
   if (target.dataset.action === "new-calendar-event") openCalendarEventDialog();
   if (target.dataset.action === "add-calendar-event") openCalendarEventDialog(null, target.dataset.date);
   if (target.dataset.action === "edit-calendar-event") {

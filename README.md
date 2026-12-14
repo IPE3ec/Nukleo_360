@@ -64,7 +64,7 @@ En cada dispositivo, abre la campana y activa **sonido y voz** una vez. Al inici
 
 ## Desarrollo y licencias de aplicaciones
 
-La pestaña **Desarrollo** solo está disponible para el superadministrador. Presenta **IPE3 Control Óptico** y los planes anuales; permite registrar clientes, precio acordado, vigencia, estado de licencia y estado de pago en la hoja `ALMA_Desarrollo`. Es un registro administrativo: no procesa cobros automáticamente.
+La pestaña **Desarrollo** solo está disponible para el superadministrador. Presenta **IPE3 Control Óptico** y los planes anuales; permite registrar el correo de inicio de sesión, `opticaId`, carpeta Drive e IDs de las hojas clínica y operativa, además del precio acordado, vigencia y estados de licencia/pago en `ALMA_Desarrollo`. Es un registro administrativo: no procesa cobros automáticamente.
 
 - **Básico / Emprendedor:** $240–$300 USD al año.
 - **Profesional / Estándar:** $380–$480 USD al año.
@@ -74,14 +74,15 @@ El backend de Apps Script debe actualizarse con `google-apps-script/Management.g
 
 El enlace anterior `login.html` redirige a la entrada actual (`index.html`).
 
-## Controlar accesos de Control Óptico desde NUKLEO360
+## Control de licencias de Control Óptico
 
-Los perfiles administrador y superadministrador ven en el resumen de NUKLEO360 las solicitudes de plan pendientes de Control Óptico y pueden aprobarlas o rechazarlas desde esa misma interfaz.
+NUKLEO360 es la autoridad de licencias. El registro vive en `ALMA_Desarrollo`, dentro de la hoja indicada por la propiedad existente `SPREADSHEET_ID`. Cada licencia de Control Óptico debe incluir el correo de inicio de sesión, el ID exacto de la óptica (`opticaId`), la carpeta (`driveFolderId`) y los IDs de las hojas clínica y operativa. El correo se compara con el correo verificado del usuario que inicia sesión; no está ligado a la cuenta propietaria de las hojas. El backend solo responde con acceso permitido si encuentra una sola licencia coincidente, con estado `Activa`, pago `Pagado` y fechas vigentes. La decisión falla cerrada ante licencia faltante, duplicada, vencida, impaga o sin hojas.
 
-1. En Apps Script de NUKLEO360, agrega la propiedad `CONTROL_OPTICO_API_URL` con la URL `/exec` del backend de Control Óptico.
-2. Actualiza `Management.gs` o reemplaza `Code.gs` con la versión local completa y despliega una nueva versión.
-3. Las solicitudes se leen desde `getPendingRequests`; aprobar o rechazar usa `approvePlan`.
-4. Las decisiones quedan registradas en `ALMA_Auditoria` y solo pueden ejecutarlas administradores o superadministradores autenticados.
+El endpoint servidor-a-servidor de NUKLEO360 requiere la propiedad `CONTROL_OPTICO_LICENSE_SECRET`, de al menos 32 caracteres aleatorios. El mismo secreto debe estar guardado en las propiedades del Apps Script de Control Óptico; nunca debe aparecer en HTML, JavaScript público o `api-config.json`. Configura además `FIREBASE_WEB_API_KEY` y `NUKLEO_API_URL` en Control Óptico. Actualiza/despliega el `Code.gs` combinado o `Management.gs` de NUKLEO360 antes de conectar el servicio de Control Óptico.
+
+**El bloqueo aún no está activo en producción.** El nuevo backend y las páginas principales de Control Óptico ya están conectados en el código fuente, pero el Apps Script todavía debe copiarse, configurarse y desplegarse; la URL pública no está configurada. La aprobación y el pago se administran en NUKLEO360. Desactiva los despliegues anteriores de Apps Script antes de usar datos reales, porque esos endpoints no aplican el nuevo control.
+
+Las fichas clínicas se escriben en la pestaña `Pacientes` de la hoja clínica asignada. La configuración y la agenda usan las pestañas `Configuración` y `Citas` de la hoja operativa. NUKLEO360 valida la licencia y entrega los IDs al backend; no recibe nombres, diagnósticos ni historias clínicas. Las pestañas para recetas, evolución, exámenes, contactología y adjuntos están creadas, pero sus operaciones aún no están implementadas en la interfaz.
 
 ## Ejecutar en la computadora
 

@@ -41,7 +41,7 @@ const ALMA_MANAGEMENT_FIELDS = {
     enums: { status: ["Disponible", "En uso", "En mantenimiento", "Fuera de servicio"] },
   },
   development: {
-    text: { application: 180, customer: 180, contactName: 180, email: 254, phone: 60, plan: 80, startDate: 10, endDate: 10, status: 40, paymentStatus: 40, notes: 4000 },
+    text: { application: 180, customer: 180, opticaId: 100, driveFolderId: 500, clinicalSpreadsheetId: 500, operationsSpreadsheetId: 500, contactName: 180, email: 254, phone: 60, plan: 80, startDate: 10, endDate: 10, status: 40, paymentStatus: 40, notes: 4000 },
     required: ["application", "customer", "plan", "annualPrice", "status", "paymentStatus"],
     enums: {
       plan: ["Básico / Emprendedor", "Profesional / Estándar", "Multi-Sucursal / Clínica"],
@@ -377,6 +377,88 @@ function notifyAlmaAdminOperation_(identity, title, message, view) {
   }, identity.email, false, false);
 }
 
+function handleControlOpticoLicenseRequest_(data) {
+  const expectedSecret = PropertiesService.getScriptProperties().getProperty("CONTROL_OPTICO_LICENSE_SECRET") || "";
+  const suppliedSecret = String(data.secret || "");
+  if (expectedSecret.length < 32 || !matchesControlOpticoSecret_(suppliedSecret, expectedSecret)) {
+    throw new Error("Solicitud de licencia no autorizada.");
+  }
+  if (String(data.action || "") !== "licenseStatus") throw new Error("Acción de licencia no válida.");
+
+  const email = String(data.email || "").trim().toLowerCase();
+  const opticaId = String(data.opticaId || "").trim();
+  if ((!email && !opticaId) ||
+      (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) ||
+      (opticaId && !/^[A-Za-z0-9._-]{1,100}$/.test(opticaId))) {
+    throw new Error("La identidad de la óptica no es válida.");
+  }
+
+  const spreadsheet = getAlmaManagementSpreadsheet_();
+  const sheet = spreadsheet.getSheetByName(ALMA_MANAGEMENT_SHEETS.development);
+  if (!sheet || sheet.getLastRow() < 2) {
+    return { success: true, licensed: false, reason: "not_found" };
+  }
+  const licenses = readAlmaModuleSheet_(spreadsheet, "development").filter(function (record) {
+    const matchesEmail = String(record.email || "").trim().toLowerCase() === email;
+    return String(record.application || "").trim().toLocaleLowerCase() === "ipe3 control óptico" &&
+      (opticaId
+        ? String(record.opticaId || "").trim() === opticaId && (!email || matchesEmail)
+        : matchesEmail);
+  });
+  if (!licenses.length) return { success: true, licensed: false, reason: "not_found" };
+  if (licenses.length !== 1) return { success: true, licensed: false, reason: "multiple_licenses" };
+
+  const license = licenses[0];
+  if (license.status !== "Activa") return { success: true, licensed: false, reason: "inactive" };
+  if (license.paymentStatus !== "Pagado") return { success: true, licensed: false, reason: "payment_pending" };
+  const today = Utilities.formatDate(new Date(), Session.getScriptTimeZone(), "yyyy-MM-dd");
+  if (!isValidAlmaManagementDate_(license.startDate) || !isValidAlmaManagementDate_(license.endDate)) {
+    return { success: true, licensed: false, reason: "invalid_dates" };
+  }
+  if (license.startDate > today) return { success: true, licensed: false, reason: "not_yet_valid" };
+  if (license.endDate < today) return { success: true, licensed: false, reason: "expired" };
+  const folderId = extractGoogleDriveFolderId_(license.driveFolderId);
+  if (!folderId) return { success: true, licensed: false, reason: "drive_folder_missing" };
+  const clinicalSpreadsheetId = extractGoogleSpreadsheetId_(license.clinicalSpreadsheetId);
+  const operationsSpreadsheetId = extractGoogleSpreadsheetId_(license.operationsSpreadsheetId);
+  if (!clinicalSpreadsheetId || !operationsSpreadsheetId) {
+    return { success: true, licensed: false, reason: "spreadsheets_missing" };
+  }
+  return {
+    success: true,
+    licensed: true,
+    opticaId: license.opticaId,
+    adminEmail: String(license.email || "").trim().toLowerCase(),
+    driveFolderId: folderId,
+    clinicalSpreadsheetId: clinicalSpreadsheetId,
+    operationsSpreadsheetId: operationsSpreadsheetId,
+    expiresAt: license.endDate,
+  };
+}
+
+function extractGoogleSpreadsheetId_(value) {
+  const input = String(value || "").trim();
+  const urlMatch = input.match(/^https:\/\/docs\.google\.com\/spreadsheets\/d\/([A-Za-z0-9_-]+)/i);
+  const spreadsheetId = urlMatch ? urlMatch[1] : input;
+  return /^[A-Za-z0-9_-]{20,}$/.test(spreadsheetId) ? spreadsheetId : "";
+}
+
+function extractGoogleDriveFolderId_(value) {
+  const input = String(value || "").trim();
+  const urlMatch = input.match(/\/folders\/([A-Za-z0-9_-]+)/);
+  const folderId = urlMatch ? urlMatch[1] : input;
+  return /^[A-Za-z0-9_-]{10,}$/.test(folderId) ? folderId : "";
+}
+
+function matchesControlOpticoSecret_(supplied, expected) {
+  if (supplied.length !== expected.length) return false;
+  let difference = 0;
+  for (let index = 0; index < expected.length; index += 1) {
+    difference |= supplied.charCodeAt(index) ^ expected.charCodeAt(index);
+  }
+  return difference === 0;
+}
+
 function handleAlmaManagementRequest_(data) {
   const identity = verifyRewardsIdentity_(data.idToken);
   const action = String(data.action || "");
@@ -398,14 +480,6 @@ function handleAlmaManagementRequest_(data) {
   if (action === "listAccessRequests") {
     requireAlmaManagementAdmin_(identity);
     return listAlmaAccessRequests_();
-  }
-  if (action === "listControlOpticRequests") {
-    requireAlmaManagementAdmin_(identity);
-    return listControlOpticRequests_();
-  }
-  if (action === "resolveControlOpticRequest") {
-    requireAlmaManagementAdmin_(identity);
-    return resolveControlOpticRequest_(identity, data);
   }
   if (action === "listAccessUsers") {
     requireAlmaSuperadmin_(identity);
@@ -807,51 +881,6 @@ function listAlmaAccessRequests_() {
   return { success: true, requests: requests };
 }
 
-function getControlOpticApiUrl_() {
-  const configured = PropertiesService.getScriptProperties().getProperty("CONTROL_OPTICO_API_URL");
-  return String(configured || "https://script.google.com/macros/s/AKfycbwYRqR7jO5Le9Uwk2cqyy18yM7yaStqTDCbcdJLlt73D47amWY9bugcfx4IzDyLuqpu3w/exec").trim();
-}
-
-function listControlOpticRequests_() {
-  const url = getControlOpticApiUrl_();
-  if (!url) throw new Error("No se configuró CONTROL_OPTICO_API_URL.");
-  const response = UrlFetchApp.fetch(url + "?action=getPendingRequests", {
-    method: "get",
-    muteHttpExceptions: true,
-  });
-  if (response.getResponseCode() >= 400) throw new Error("Control Óptico no respondió correctamente.");
-  const parsed = JSON.parse(response.getContentText());
-  if (!parsed.success || !Array.isArray(parsed.pendientes)) throw new Error(parsed.error || "No se pudo obtener la lista de Control Óptico.");
-  return {
-    success: true,
-    requests: parsed.pendientes.map(function (item) {
-      return {
-        email: String(item.correo || "").trim().toLowerCase(),
-        name: String(item.nombre || "").trim(),
-        plan: String(item.plan || "").trim(),
-        amount: item.monto,
-      };
-    }).filter(function (item) { return item.email; }),
-  };
-}
-
-function resolveControlOpticRequest_(identity, data) {
-  const email = String(data.email || "").trim().toLowerCase();
-  const decision = String(data.decision || "");
-  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw new Error("El correo de Control Óptico no es válido.");
-  if (decision !== "approve" && decision !== "reject") throw new Error("La decisión de acceso no es válida.");
-  const accion = decision === "approve" ? "aprobar" : "rechazar";
-  const response = UrlFetchApp.fetch(getControlOpticApiUrl_() + "?action=approvePlan&correo=" + encodeURIComponent(email) + "&accion=" + encodeURIComponent(accion), {
-    method: "get",
-    muteHttpExceptions: true,
-  });
-  if (response.getResponseCode() >= 400) throw new Error("Control Óptico no respondió correctamente.");
-  const parsed = JSON.parse(response.getContentText());
-  if (!parsed.success) throw new Error(parsed.error || parsed.mensaje || "No se pudo actualizar la solicitud de Control Óptico.");
-  logAlmaManagementAction_(identity, "resolveControlOpticRequest", "controlOptic", email);
-  return { success: true, status: decision === "approve" ? "approved" : "rejected" };
-}
-
 function listAlmaAccessUsers_() {
   const users = {};
   const sheet = getAlmaAccessRequestsSheet_(false);
@@ -1110,6 +1139,21 @@ function normalizeAlmaManagementRecord_(module, input) {
     }
     if (record.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(record.email)) {
       throw new Error("Escribe un correo electrónico válido para el cliente.");
+    }
+    if (String(record.application || "").trim().toLowerCase() === "ipe3 control óptico") {
+      ["email", "opticaId", "driveFolderId", "clinicalSpreadsheetId", "operationsSpreadsheetId"].forEach(function (key) {
+        if (!record[key]) throw new Error("Completa el campo obligatorio " + key + " para Control Óptico.");
+      });
+      if (!/^[A-Za-z0-9._-]{1,100}$/.test(record.opticaId)) {
+        throw new Error("El ID de la óptica no es válido.");
+      }
+      if (!extractGoogleDriveFolderId_(record.driveFolderId)) {
+        throw new Error("La carpeta Drive clínica no es válida.");
+      }
+      if (!extractGoogleSpreadsheetId_(record.clinicalSpreadsheetId) ||
+          !extractGoogleSpreadsheetId_(record.operationsSpreadsheetId)) {
+        throw new Error("Las hojas clínicas y operativas deben ser enlaces o IDs válidos de Google Sheets.");
+      }
     }
     if (record.status === "Activa" && (!record.startDate || !record.endDate)) {
       throw new Error("Una licencia activa necesita fechas de inicio y vencimiento.");
