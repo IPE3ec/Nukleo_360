@@ -370,6 +370,10 @@ let accessUsersLoading = false;
 let accessUsersError = "";
 let accessUsersQuery = "";
 let accessUsersStatusFilter = "";
+let opticaAccessRequests = [];
+let opticaAccessRequestsLoading = false;
+let opticaAccessRequestsError = "";
+let opticaAccessRequestsSequence = 0;
 
 function escapeHtml(value) {
   return String(value ?? "").replace(/[&<>"']/g, (character) => ({
@@ -1031,6 +1035,7 @@ async function openNotification(item) {
     activeView = view;
     render();
     if (activeView === "users") void loadAccessUsers();
+    if (activeView === "development") void loadOpticaAccessRequests();
     if (activeView === "products") void loadLocalProductCatalog();
     if (activeView === "calendar") void loadCalendarEvents();
   } catch (error) {
@@ -1073,6 +1078,31 @@ async function loadAccessRequests() {
     }
   }
 
+}
+
+async function loadOpticaAccessRequests() {
+  if (!currentUser || currentRole !== "superadmin") return;
+  const userUid = currentUser.uid;
+  const requestSequence = ++opticaAccessRequestsSequence;
+  opticaAccessRequestsLoading = true;
+  opticaAccessRequestsError = "";
+  if (activeView === "development") render();
+  try {
+    const result = await managementRequest("listOpticaRequests");
+    if (requestSequence === opticaAccessRequestsSequence && currentUser?.uid === userUid) {
+      if (!Array.isArray(result.requests)) throw new Error("La lista de solicitudes de óptica tiene un formato inesperado.");
+      opticaAccessRequests = result.requests;
+    }
+  } catch (error) {
+    if (requestSequence === opticaAccessRequestsSequence && currentUser?.uid === userUid) {
+      opticaAccessRequestsError = error.message || "No se pudieron cargar las solicitudes de óptica.";
+    }
+  } finally {
+    if (requestSequence === opticaAccessRequestsSequence && currentUser?.uid === userUid) {
+      opticaAccessRequestsLoading = false;
+      if (activeView === "development") render();
+    }
+  }
 }
 
 async function loadAccessUsers() {
@@ -1235,6 +1265,10 @@ async function handleAuthenticatedUser(user) {
     accessRequests = [];
     accessRequestsLoading = false;
     accessRequestsError = "";
+    opticaAccessRequestsSequence += 1;
+    opticaAccessRequests = [];
+    opticaAccessRequestsLoading = false;
+    opticaAccessRequestsError = "";
     quoteSettingsRequestSequence += 1;
     quoteSettingsLoading = false;
     quoteSettingsLoaded = false;
@@ -1260,6 +1294,10 @@ async function handleAuthenticatedUser(user) {
     data = EMPTY_DATA();
     accessRequests = [];
     accessRequestsError = "";
+    opticaAccessRequestsSequence += 1;
+    opticaAccessRequests = [];
+    opticaAccessRequestsLoading = false;
+    opticaAccessRequestsError = "";
     applyRoleNavigation();
     renderProfileHeader(null);
     showAuthGate("Ingresa con una cuenta autorizada por IPE3.");
@@ -1317,6 +1355,7 @@ async function handleAuthenticatedUser(user) {
     if (activeView === "quote-builder") void loadQuoteBankSettings();
     if (currentRole === "usuario") void loadClientRewards();
     if (activeView === "users") void loadAccessUsers();
+    if (activeView === "development") void loadOpticaAccessRequests();
     if (activeView === "products") void loadLocalProductCatalog();
     if (activeView === "calendar") void loadCalendarEvents();
     if (requestedView) history.replaceState(null, "", location.pathname);
@@ -1955,9 +1994,39 @@ function renderDevelopment(query = "") {
       </div>
       <a class="button button-quiet" href="https://github.com/IPE3ec/IPE3-Control_Optico" target="_blank" rel="noopener noreferrer">Ver repositorio</a>
     </section>
+    ${renderOpticaAccessRequestsPanel()}
     <section class="development-plans" aria-label="Planes anuales de Control Óptico">${plans}</section>
     ${renderModule("development", query)}
   `;
+}
+
+function renderOpticaAccessRequestsPanel() {
+  const body = opticaAccessRequestsLoading
+    ? '<p class="dashboard-empty" role="status">Cargando solicitudes de óptica…</p>'
+    : opticaAccessRequestsError
+      ? `<p class="access-request-error" role="alert">${escapeHtml(opticaAccessRequestsError)}</p>`
+      : opticaAccessRequests.length
+        ? `<div class="access-request-list">${opticaAccessRequests.map((request) => {
+            const hasLicense = data.development.some((license) =>
+              String(license.email || "").trim().toLowerCase() === String(request.email || "").trim().toLowerCase()
+            );
+            return `<article class="access-request-row">
+              <span class="access-request-copy"><strong>${escapeHtml(request.name || "Responsable sin nombre")}</strong><small>${escapeHtml(request.email)} · ${escapeHtml(dateLabel(String(request.requestedAt || "").slice(0, 10)))}</small></span>
+              <span class="access-request-actions">
+                <span class="status-badge" data-status="${hasLicense ? "Licencia registrada" : escapeHtml(request.status)}">${hasLicense ? "Licencia registrada" : escapeHtml(request.status)}</span>
+                ${hasLicense ? "" : `<button class="button button-primary" data-action="prepare-optica-license" data-email="${escapeHtml(request.email)}" data-name="${escapeHtml(request.name)}" type="button">Preparar licencia</button>`}
+              </span>
+            </article>`;
+          }).join("")}</div>`
+        : '<p class="dashboard-empty">No hay nuevas solicitudes de óptica. Al iniciar sesión en Control Óptico con una cuenta verificada sin licencia, la solicitud aparecerá aquí.</p>';
+  return `
+    <section class="panel access-requests-panel">
+      <div class="panel-heading">
+        <div><h2>Solicitudes nuevas de óptica <span class="access-request-count">${opticaAccessRequestsLoading ? "…" : opticaAccessRequests.length}</span></h2><p>El registro no activa la licencia. Revisa cada solicitud y prepara su licencia anual.</p></div>
+        <button class="text-button" data-action="refresh-optica-requests" type="button">Actualizar</button>
+      </div>
+      <div class="access-request-body">${body}</div>
+    </section>`;
 }
 
 const DEFAULT_QUOTE_TERMS = [
@@ -3597,8 +3666,9 @@ function openModal(record = null) {
     render();
   }
   const currentModule = MODULES[activeView];
-  editingRecordId = record?.id || null;
-  document.querySelector("#modal-title").textContent = record ? `Editar ${currentModule.singular}` : `Nuevo ${currentModule.singular}`;
+  const isEditing = Boolean(record?.id);
+  editingRecordId = isEditing ? record.id : null;
+  document.querySelector("#modal-title").textContent = isEditing ? `Editar ${currentModule.singular}` : `Nuevo ${currentModule.singular}`;
   const visibleFields = currentRole === "usuario"
     ? currentModule.fields.filter((field) => !["code", "amount", "status"].includes(field.key))
     : currentModule.fields;
@@ -3707,6 +3777,7 @@ async function handleSubmit(event) {
       ? ` Registro guardado, pero: ${result.notificationErrors.join(" ")}`
       : "";
     notify(warning || (existing ? "Cambios guardados." : "Registro guardado."), Boolean(warning));
+    if (moduleKey === "development") void loadOpticaAccessRequests();
   } catch (error) {
     notify(error.message, true);
   } finally {
@@ -3805,6 +3876,7 @@ document.querySelectorAll(".nav-item").forEach((button) => button.addEventListen
   render();
   if (activeView === "quote-builder") void loadQuoteBankSettings();
   if (activeView === "users") void loadAccessUsers();
+  if (activeView === "development") void loadOpticaAccessRequests();
   if (activeView === "products") void loadLocalProductCatalog();
   if (activeView === "calendar") void loadCalendarEvents();
   content.focus();
@@ -3836,6 +3908,7 @@ content.addEventListener("click", (event) => {
     render();
     if (activeView === "quote-builder") void loadQuoteBankSettings();
     if (activeView === "users") void loadAccessUsers();
+    if (activeView === "development") void loadOpticaAccessRequests();
     if (activeView === "products") void loadLocalProductCatalog();
     if (activeView === "calendar") void loadCalendarEvents();
     return;
@@ -3872,6 +3945,22 @@ content.addEventListener("click", (event) => {
   }
   if (target.dataset.action === "print-quote") printQuoteAsPdf();
   if (target.dataset.action === "refresh-access-requests") void loadAccessRequests();
+  if (target.dataset.action === "refresh-optica-requests") void loadOpticaAccessRequests();
+  if (target.dataset.action === "prepare-optica-license" && currentRole === "superadmin") {
+    const request = opticaAccessRequests.find((item) =>
+      String(item.email || "").toLowerCase() === String(target.dataset.email || "").toLowerCase()
+    );
+    if (request) {
+      openModal({
+        application: "IPE3 Control Óptico",
+        contactName: request.name || "",
+        email: request.email || "",
+        status: "Prospecto",
+        paymentStatus: "Pendiente",
+        notes: `Solicitud recibida en NUKLEO360 el ${request.requestedAt || "fecha no disponible"}.`,
+      });
+    }
+  }
   if (target.dataset.action === "refresh-access-users") void loadAccessUsers();
   if (target.dataset.action === "delete-auth-user") void deleteFirebaseAuthUser(target);
   if (target.dataset.action === "resolve-access-request") void resolveAccessRequest(target);

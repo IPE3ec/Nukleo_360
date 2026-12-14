@@ -129,6 +129,12 @@ class SecurityCorrectionsTests(unittest.TestCase):
         self.assertIn('label: "Correo de acceso / licencia"', app)
         self.assertIn('reason: "expired"', code)
         self.assertIn("CONTROL_OPTICO_LICENSE_SECRET", management)
+        self.assertIn('action === "requestOpticaAccess"', management)
+        self.assertIn('action === "listOpticaRequests"', management)
+        self.assertIn("ALMA_Solicitudes_Opticas", management)
+        self.assertIn('normalizedEmail.split("@")[0]', management)
+        self.assertIn("function loadOpticaAccessRequests()", app)
+        self.assertIn("Solicitudes nuevas de óptica", app)
         self.assertIn('key: "opticaId"', app)
         self.assertNotIn("CONTROL_OPTICO_API_URL", code)
 

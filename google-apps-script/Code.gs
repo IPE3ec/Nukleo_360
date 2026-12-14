@@ -1468,7 +1468,11 @@ function handleControlOpticoLicenseRequest_(data) {
   if (expectedSecret.length < 32 || !matchesControlOpticoSecret_(suppliedSecret, expectedSecret)) {
     throw new Error("Solicitud de licencia no autorizada.");
   }
-  if (String(data.action || "") !== "licenseStatus") throw new Error("Acción de licencia no válida.");
+  const action = String(data.action || "");
+  if (action === "requestOpticaAccess") {
+    return saveControlOpticaAccessRequest_(data.email, data.name);
+  }
+  if (action !== "licenseStatus") throw new Error("Acción de licencia no válida.");
 
   const email = String(data.email || "").trim().toLowerCase();
   const opticaId = String(data.opticaId || "").trim();
@@ -1544,6 +1548,110 @@ function matchesControlOpticoSecret_(supplied, expected) {
   return difference === 0;
 }
 
+function getControlOpticaAccessRequestsSheet_(createIfMissing) {
+  const spreadsheet = getAlmaManagementSpreadsheet_();
+  const headers = ["email", "name", "status", "requested_at", "updated_at"];
+  let sheet = spreadsheet.getSheetByName("ALMA_Solicitudes_Opticas");
+  if (!sheet && !createIfMissing) return null;
+  if (!sheet) sheet = spreadsheet.insertSheet("ALMA_Solicitudes_Opticas");
+  if (sheet.getLastRow() === 0 || !sheet.getLastColumn()) {
+    sheet.appendRow(headers);
+    return sheet;
+  }
+  const actual = sheet.getRange(1, 1, 1, headers.length).getDisplayValues()[0];
+  if (headers.some(function (header, index) { return String(actual[index] || "").trim() !== header; })) {
+    throw new Error("Los encabezados de ALMA_Solicitudes_Opticas no coinciden con el esquema requerido.");
+  }
+  return sheet;
+}
+
+function saveControlOpticaAccessRequest_(email, name) {
+  const normalizedEmail = String(email || "").trim().toLowerCase();
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalizedEmail) || normalizedEmail.length > 254) {
+    throw new Error("El correo de la solicitud de óptica no es válido.");
+  }
+  const normalizedName = (String(name || "").trim() || normalizedEmail.split("@")[0]).slice(0, 180);
+
+  const lock = LockService.getScriptLock();
+  lock.waitLock(10000);
+  let request = null;
+  let created = false;
+  try {
+    const sheet = getControlOpticaAccessRequestsSheet_(true);
+    const lastRow = sheet.getLastRow();
+    const rows = lastRow < 2
+      ? []
+      : sheet.getRange(2, 1, lastRow - 1, 5).getDisplayValues();
+    const emailMatches = rows.reduce(function (matches, row, index) {
+      if (String(row[0] || "").trim().toLowerCase() === normalizedEmail) matches.push(index);
+      return matches;
+    }, []);
+    if (emailMatches.length > 1) throw new Error("Hay solicitudes duplicadas para ese correo en ALMA_Solicitudes_Opticas.");
+    const existingIndex = emailMatches.length ? emailMatches[0] : -1;
+    const now = new Date().toISOString();
+    if (existingIndex >= 0 && String(rows[existingIndex][2] || "") === "Pendiente") {
+      request = {
+        email: normalizedEmail,
+        name: normalizedName,
+        status: "Pendiente",
+        requestedAt: String(rows[existingIndex][3] || now),
+      };
+      sheet.getRange(existingIndex + 2, 2).setValue(safeSheetText_(normalizedName, 180));
+      sheet.getRange(existingIndex + 2, 5).setValue(now);
+    } else {
+      const requestedAt = existingIndex >= 0 ? String(rows[existingIndex][3] || now) : now;
+      const values = [
+        safeSheetText_(normalizedEmail, 254),
+        safeSheetText_(normalizedName, 180),
+        "Pendiente",
+        requestedAt,
+        now,
+      ];
+      if (existingIndex >= 0) sheet.getRange(existingIndex + 2, 1, 1, values.length).setValues([values]);
+      else sheet.appendRow(values);
+      request = { email: normalizedEmail, name: normalizedName, status: "Pendiente", requestedAt: requestedAt };
+      created = true;
+    }
+  } finally {
+    lock.releaseLock();
+  }
+
+  let notificationErrors = [];
+  if (created) {
+    const delivery = deliverAlmaNotifications_(getAlmaManagementSuperadmins_(), {
+      title: "Nueva solicitud de óptica",
+      message: normalizedName + " solicita acceso a Control Óptico (" + normalizedEmail + ").",
+      view: "development",
+      recordId: normalizedEmail,
+    }, normalizedEmail, false, false);
+    notificationErrors = delivery.errors || [];
+  }
+  return {
+    success: true,
+    created: created,
+    request: request,
+    notificationErrors: notificationErrors,
+  };
+}
+
+function listControlOpticaAccessRequests_() {
+  const sheet = getControlOpticaAccessRequestsSheet_(false);
+  if (!sheet || sheet.getLastRow() < 2) return { success: true, requests: [] };
+  const requests = sheet.getRange(2, 1, sheet.getLastRow() - 1, 5).getDisplayValues()
+    .filter(function (row) { return String(row[0] || "").trim(); })
+    .map(function (row) {
+      return {
+        email: String(row[0] || ""),
+        name: String(row[1] || ""),
+        status: String(row[2] || ""),
+        requestedAt: String(row[3] || ""),
+        updatedAt: String(row[4] || ""),
+      };
+    })
+    .sort(function (left, right) { return right.requestedAt.localeCompare(left.requestedAt); });
+  return { success: true, requests: requests };
+}
+
 function handleAlmaManagementRequest_(data) {
   const identity = verifyRewardsIdentity_(data.idToken);
   const action = String(data.action || "");
@@ -1571,6 +1679,10 @@ function handleAlmaManagementRequest_(data) {
   if (action === "listAccessUsers") {
     requireAlmaSuperadmin_(identity);
     return listAlmaAccessUsers_();
+  }
+  if (action === "listOpticaRequests") {
+    requireAlmaSuperadmin_(identity);
+    return listControlOpticaAccessRequests_();
   }
   if (action === "revokeAccessForFirebaseDeletion") {
     requireAlmaSuperadmin_(identity);
