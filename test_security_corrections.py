@@ -8,11 +8,21 @@ ROOT = Path(__file__).resolve().parent
 class SecurityCorrectionsTests(unittest.TestCase):
     def test_apps_script_get_returns_json_health_without_missing_admin_template(self):
         code = (ROOT / "google-apps-script" / "Code.gs").read_text(encoding="utf-8")
-        do_get = code.split("function doGet()", 1)[1].split("function doPost(", 1)[0]
+        do_get = code.split("function doGet(request)", 1)[1].split("function almaApiBridge(", 1)[0]
         self.assertIn('return jsonOutput_({', do_get)
         self.assertIn('service: "NUKLEO360 API"', do_get)
         self.assertIn("version: ALMA_BACKEND_VERSION", do_get)
-        self.assertNotIn("createTemplateFromFile", do_get)
+        self.assertIn('createHtmlOutputFromFile("ApiBridge")', do_get)
+        self.assertIn("setXFrameOptionsMode(HtmlService.XFrameOptionsMode.ALLOWALL)", do_get)
+
+    def test_apps_script_bridge_restricts_parent_origin_and_uses_server_handler(self):
+        bridge = (ROOT / "google-apps-script" / "ApiBridge.html").read_text(encoding="utf-8")
+        code = (ROOT / "google-apps-script" / "Code.gs").read_text(encoding="utf-8")
+        self.assertIn('event.origin !== APP_ORIGIN', bridge)
+        self.assertIn("google.script.run", bridge)
+        self.assertIn("function almaApiBridge(data)", code)
+        self.assertIn("handleAlmaManagementRequest_(data)", code)
+        self.assertIn("handleRewardsRequest_(data)", code)
 
     def test_calendar_helpers_do_not_override_apps_script_entry_point(self):
         calendar = (ROOT / "google-apps-script" / "Calendar.gs").read_text(encoding="utf-8")

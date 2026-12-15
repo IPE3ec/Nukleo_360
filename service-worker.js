@@ -1,15 +1,15 @@
-const CACHE_NAME = "ipe3-alma-shell-v63";
+const CACHE_NAME = "ipe3-alma-shell-v66";
 const LEGACY_CACHE_NAME = "ipe3-v3.0.0";
 const APP_SHELL = [
   "./",
   "./index.html",
   "./login.html",
   "./styles.css?v=47",
-  "./app.js?v=51",
+  "./app.js?v=53",
   "./assets/alma-icon.svg?v=5",
   "./assets/alma-192.png?v=5",
   "./assets/alma-512.png?v=5",
-  "./config.js?v=42",
+  "./config.js?v=43",
   "./manifest.webmanifest",
 ];
 const SHELL_URLS = new Set(APP_SHELL.map((path) => new URL(path, self.registration.scope).href));

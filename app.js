@@ -341,6 +341,11 @@ let currentUser = null;
 let firebaseAuth = null;
 let firebaseFunctionsSdk = null;
 let firebaseFunctions = null;
+let almaApiBridgeFrame = null;
+let almaApiBridgeReady = null;
+let almaApiBridgeReadyResolve = null;
+let almaApiBridgeReadyReject = null;
+const pendingAlmaApiRequests = new Map();
 let firebaseMessagingSdk = null;
 let firebaseMessaging = null;
 let firebaseMessagingSupported = false;
@@ -518,7 +523,6 @@ function isAuthConfigurationReady() {
   const firebase = config.firebase || {};
   const requiredKeys = ["apiKey", "authDomain", "projectId", "appId"];
   return Boolean(
-    /^https:\/\/script\.google\.com\/macros\/s\/[^/]+\/exec$/.test(config.apiUrl || "") &&
     requiredKeys.every((key) => typeof firebase[key] === "string" && firebase[key].trim() && !firebase[key].startsWith("REEMPLAZAR"))
   );
 }
@@ -588,29 +592,101 @@ async function offerLegacyBrowserMigration() {
   }
 }
 
-async function managementRequest(action, values = {}) {
-  if (!currentUser) throw new Error("Inicia sesión para continuar.");
-  const config = window.ALMA_CONFIG || {};
-  const response = await fetch(config.apiUrl, {
-    method: "POST",
-    mode: "cors",
-    headers: { "Content-Type": "text/plain;charset=utf-8" },
-    body: JSON.stringify({
-      type: "management",
-      action,
-      idToken: await currentUser.getIdToken(),
-      ...values
-    })
-  });
-  let result;
-  try {
-    result = await response.json();
-  } catch (error) {
-    throw new Error("Apps Script no devolvió JSON. Verifica la URL y publica la versión actualizada.");
+function handleAlmaApiBridgeMessage(event) {
+  if (!almaApiBridgeFrame || event.source !== almaApiBridgeFrame.contentWindow ||
+      !["https://script.google.com", "https://script.googleusercontent.com"].includes(event.origin)) return;
+
+  const message = event.data;
+  if (message?.type === "alma-bridge-ready" && almaApiBridgeReadyResolve) {
+    almaApiBridgeReadyResolve(almaApiBridgeFrame.contentWindow);
+    almaApiBridgeReadyResolve = null;
+    almaApiBridgeReadyReject = null;
+    return;
   }
-  if (!response.ok || !result.success) {
-    const message = result.message || `Apps Script respondió ${response.status}.`;
-    if (/acción de gestión no válida/i.test(message)) {
+  if (message?.type !== "alma-api-response" || typeof message.requestId !== "string") return;
+
+  const pending = pendingAlmaApiRequests.get(message.requestId);
+  if (!pending) return;
+  clearTimeout(pending.timeout);
+  pendingAlmaApiRequests.delete(message.requestId);
+  if (typeof message.error === "string" && message.error) {
+    pending.reject(new Error(message.error));
+  } else {
+    pending.resolve(message.result);
+  }
+}
+
+function getAlmaApiBridge() {
+  if (almaApiBridgeReady) return almaApiBridgeReady;
+
+  const apiUrl = new URL(window.ALMA_CONFIG.apiUrl);
+  if (apiUrl.origin !== "https://script.google.com" ||
+      !/^\/macros\/s\/[^/]+\/exec$/.test(apiUrl.pathname)) {
+    throw new Error("La URL de Apps Script no tiene el formato /exec esperado.");
+  }
+  apiUrl.searchParams.set("bridge", "1");
+
+  const frame = document.createElement("iframe");
+  frame.title = "NUKLEO360 API";
+  frame.setAttribute("aria-hidden", "true");
+  frame.tabIndex = -1;
+  frame.style.cssText = "position:fixed;left:-10000px;top:0;width:1px;height:1px;border:0";
+  almaApiBridgeFrame = frame;
+  window.addEventListener("message", handleAlmaApiBridgeMessage);
+
+  almaApiBridgeReady = new Promise((resolve, reject) => {
+    const timeout = setTimeout(() => {
+      reject(new Error("Apps Script no inició el puente de comunicación."));
+    }, 15000);
+    almaApiBridgeReadyResolve = (bridge) => {
+      clearTimeout(timeout);
+      resolve(bridge);
+    };
+    almaApiBridgeReadyReject = (error) => {
+      clearTimeout(timeout);
+      reject(error);
+    };
+    frame.addEventListener("error", () => {
+      almaApiBridgeReadyReject(new Error("No se pudo cargar el puente de Apps Script."));
+    }, { once: true });
+  }).catch((error) => {
+    window.removeEventListener("message", handleAlmaApiBridgeMessage);
+    frame.remove();
+    almaApiBridgeFrame = null;
+    almaApiBridgeReady = null;
+    almaApiBridgeReadyResolve = null;
+    almaApiBridgeReadyReject = null;
+    throw error;
+  });
+
+  frame.src = apiUrl.toString();
+  document.body.append(frame);
+  return almaApiBridgeReady;
+}
+
+async function callAlmaApi(type, action, values) {
+  const bridge = await getAlmaApiBridge();
+  const requestId = newId();
+  const payload = {
+    type,
+    action,
+    ...values,
+    idToken: await currentUser.getIdToken(),
+  };
+  const result = await new Promise((resolve, reject) => {
+    const timeout = setTimeout(() => {
+      pendingAlmaApiRequests.delete(requestId);
+      reject(new Error("Apps Script tardó demasiado en responder. Inténtalo nuevamente."));
+    }, 60000);
+    pendingAlmaApiRequests.set(requestId, { resolve, reject, timeout });
+    bridge.postMessage({ type: "alma-api-request", requestId, payload }, "*");
+  });
+  if (!result || typeof result !== "object") {
+    throw new Error("Apps Script devolvió una respuesta no válida.");
+  }
+  if (!result.success) {
+    const message = result.message || "No se pudo completar la solicitud.";
+    if (type === "management" && /acción de gestión no válida/i.test(message)) {
       throw new Error("Apps Script aún no tiene el flujo de solicitudes. Copia la versión actual de Code.gs y vuelve a implementar la aplicación web.");
     }
     throw new Error(message);
@@ -618,30 +694,14 @@ async function managementRequest(action, values = {}) {
   return result;
 }
 
+async function managementRequest(action, values = {}) {
+  if (!currentUser) throw new Error("Inicia sesión para continuar.");
+  return callAlmaApi("management", action, values);
+}
+
 async function rewardsRequest(action, values = {}) {
   if (!currentUser) throw new Error("Inicia sesión para consultar tus puntos.");
-  const config = window.ALMA_CONFIG || {};
-  const response = await fetch(config.apiUrl, {
-    method: "POST",
-    mode: "cors",
-    headers: { "Content-Type": "text/plain;charset=utf-8" },
-    body: JSON.stringify({
-      type: "rewards",
-      action,
-      idToken: await currentUser.getIdToken(),
-      ...values,
-    }),
-  });
-  let result;
-  try {
-    result = await response.json();
-  } catch (error) {
-    throw new Error("Apps Script no devolvió JSON al consultar el programa de puntos.");
-  }
-  if (!response.ok || !result.success) {
-    throw new Error(result.message || `Apps Script respondió ${response.status} al consultar los puntos.`);
-  }
-  return result;
+  return callAlmaApi("rewards", action, values);
 }
 
 function applyQuoteBankSettingsToDraft(settings) {
@@ -1394,7 +1454,7 @@ async function initializeFirebaseAuth() {
     document.querySelectorAll("#login-form input, #login-button, #signup-button, #google-login, #reset-password").forEach((control) => {
       control.disabled = true;
     });
-    setAuthStatus("Falta configurar la API de Apps Script y los datos públicos de Firebase en config.js.", true);
+    setAuthStatus("Faltan datos públicos de Firebase en config.js.", true);
     return;
   }
 

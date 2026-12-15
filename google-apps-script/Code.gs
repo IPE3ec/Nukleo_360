@@ -42,12 +42,29 @@ const ALMA_AGENTS = {
   },
 };
 
-function doGet() {
+function doGet(request) {
+  if (request?.parameter?.bridge === "1") {
+    return HtmlService.createHtmlOutputFromFile("ApiBridge")
+      .setTitle("NUKLEO360 API")
+      .setXFrameOptionsMode(HtmlService.XFrameOptionsMode.ALLOWALL);
+  }
   return jsonOutput_({
     success: true,
     service: "NUKLEO360 API",
     version: ALMA_BACKEND_VERSION,
   });
+}
+
+function almaApiBridge(data) {
+  if (!data || typeof data !== "object" || Array.isArray(data)) {
+    throw new Error("La solicitud no tiene un formato válido.");
+  }
+  if (typeof data.action !== "string" || !data.action.trim() || data.action.length > 100) {
+    throw new Error("La acción no es válida.");
+  }
+  if (data.type === "management") return handleAlmaManagementRequest_(data);
+  if (data.type === "rewards") return handleRewardsRequest_(data);
+  throw new Error("El tipo de solicitud no es válido.");
 }
 
 function doPost(request) {
