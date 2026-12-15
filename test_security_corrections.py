@@ -19,10 +19,18 @@ class SecurityCorrectionsTests(unittest.TestCase):
         bridge = (ROOT / "google-apps-script" / "ApiBridge.html").read_text(encoding="utf-8")
         code = (ROOT / "google-apps-script" / "Code.gs").read_text(encoding="utf-8")
         self.assertIn('event.origin !== APP_ORIGIN', bridge)
+        self.assertIn('event.source !== window.top', bridge)
+        self.assertIn('window.top.postMessage({ type: "alma-bridge-ready" }, APP_ORIGIN)', bridge)
         self.assertIn("google.script.run", bridge)
         self.assertIn("function almaApiBridge(data)", code)
         self.assertIn("handleAlmaManagementRequest_(data)", code)
         self.assertIn("handleRewardsRequest_(data)", code)
+
+    def test_apps_script_bridge_accepts_nested_googleusercontent_frame_messages(self):
+        app = (ROOT / "app.js").read_text(encoding="utf-8")
+        self.assertIn("function isAlmaApiBridgeSource(source)", app)
+        self.assertIn("candidate.frames[index]", app)
+        self.assertIn(r"/^https:\/\/(?:[a-z0-9-]+-)?script\.googleusercontent\.com$/", app)
 
     def test_calendar_helpers_do_not_override_apps_script_entry_point(self):
         calendar = (ROOT / "google-apps-script" / "Calendar.gs").read_text(encoding="utf-8")

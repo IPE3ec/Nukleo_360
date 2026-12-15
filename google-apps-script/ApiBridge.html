@@ -11,14 +11,14 @@
       const APP_ORIGIN = "https://ipe3ec.github.io";
 
       window.addEventListener("message", (event) => {
-        if (event.origin !== APP_ORIGIN || event.source !== window.parent) return;
+        if (event.origin !== APP_ORIGIN || event.source !== window.top) return;
         const request = event.data;
         if (!request || request.type !== "alma-api-request" ||
             typeof request.requestId !== "string" || !request.payload ||
             typeof request.payload !== "object") return;
 
         const respond = (result) => {
-          window.parent.postMessage({
+          window.top.postMessage({
             type: "alma-api-response",
             requestId: request.requestId,
             ...result,
@@ -33,7 +33,7 @@
           .almaApiBridge(request.payload);
       });
 
-      window.parent.postMessage({ type: "alma-bridge-ready" }, APP_ORIGIN);
+      window.top.postMessage({ type: "alma-bridge-ready" }, APP_ORIGIN);
     </script>
   </body>
 </html>

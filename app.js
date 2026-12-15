@@ -342,6 +342,7 @@ let firebaseAuth = null;
 let firebaseFunctionsSdk = null;
 let firebaseFunctions = null;
 let almaApiBridgeFrame = null;
+let almaApiBridgeWindow = null;
 let almaApiBridgeReady = null;
 let almaApiBridgeReadyResolve = null;
 let almaApiBridgeReadyReject = null;
@@ -592,13 +593,34 @@ async function offerLegacyBrowserMigration() {
   }
 }
 
+function isAlmaApiBridgeSource(source) {
+  if (!almaApiBridgeFrame) return false;
+  if (source === almaApiBridgeWindow) return true;
+
+  const pendingWindows = [almaApiBridgeFrame.contentWindow];
+  const visitedWindows = new Set();
+  while (pendingWindows.length && visitedWindows.size < 32) {
+    const candidate = pendingWindows.shift();
+    if (candidate === source) return true;
+    if (visitedWindows.has(candidate)) continue;
+    visitedWindows.add(candidate);
+    for (let index = 0; index < candidate.frames.length &&
+        visitedWindows.size + pendingWindows.length < 32; index += 1) {
+      pendingWindows.push(candidate.frames[index]);
+    }
+  }
+  return false;
+}
+
 function handleAlmaApiBridgeMessage(event) {
-  if (!almaApiBridgeFrame || event.source !== almaApiBridgeFrame.contentWindow ||
-      !["https://script.google.com", "https://script.googleusercontent.com"].includes(event.origin)) return;
+  const trustedOrigin = event.origin === "https://script.google.com" ||
+    /^https:\/\/(?:[a-z0-9-]+-)?script\.googleusercontent\.com$/.test(event.origin);
+  if (!isAlmaApiBridgeSource(event.source) || !trustedOrigin) return;
 
   const message = event.data;
   if (message?.type === "alma-bridge-ready" && almaApiBridgeReadyResolve) {
-    almaApiBridgeReadyResolve(almaApiBridgeFrame.contentWindow);
+    almaApiBridgeWindow = event.source;
+    almaApiBridgeReadyResolve(almaApiBridgeWindow);
     almaApiBridgeReadyResolve = null;
     almaApiBridgeReadyReject = null;
     return;
@@ -653,6 +675,7 @@ function getAlmaApiBridge() {
     window.removeEventListener("message", handleAlmaApiBridgeMessage);
     frame.remove();
     almaApiBridgeFrame = null;
+    almaApiBridgeWindow = null;
     almaApiBridgeReady = null;
     almaApiBridgeReadyResolve = null;
     almaApiBridgeReadyReject = null;
