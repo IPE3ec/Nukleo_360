@@ -61,7 +61,7 @@ async function verifyCaller(request, idToken) {
   return decoded;
 }
 
-async function callAppsScript(action, values) {
+async function callAppsScriptApi(payload) {
   const url = almaApiUrl.value();
   if (!/^https:\/\/script\.google\.com\/macros\/s\/[^/]+\/exec$/.test(url)) {
     throw new HttpsError("failed-precondition", "Configura ALMA_API_URL con la URL /exec activa de Apps Script.");
@@ -72,10 +72,10 @@ async function callAppsScript(action, values) {
     response = await fetch(url, {
       method: "POST",
       headers: { "Content-Type": "text/plain;charset=utf-8" },
-      body: JSON.stringify({ type: "management", action, ...values }),
+      body: JSON.stringify(payload),
     });
   } catch (error) {
-    throw new HttpsError("unavailable", "No se pudo contactar con Apps Script para validar el acceso.");
+    throw new HttpsError("unavailable", "No se pudo contactar con Apps Script.");
   }
 
   let result;
@@ -84,11 +84,32 @@ async function callAppsScript(action, values) {
   } catch (error) {
     throw new HttpsError("unavailable", "Apps Script no devolvió una respuesta JSON válida.");
   }
-  if (!response.ok || !result.success) {
-    throw new HttpsError("permission-denied", result.message || "Apps Script rechazó la operación.");
+  if (!result || typeof result !== "object" || !response.ok || !result.success) {
+    throw new HttpsError("permission-denied", result?.message || "Apps Script rechazó la operación.");
   }
   return result;
 }
+
+async function callAppsScript(action, values) {
+  return callAppsScriptApi({ type: "management", action, ...values });
+}
+
+exports.almaApi = onCall({ region: "us-central1" }, async (request) => {
+  const data = request.data;
+  if (!data || typeof data !== "object" || Array.isArray(data)) {
+    throw new HttpsError("invalid-argument", "La solicitud no tiene un formato válido.");
+  }
+
+  const { type, action, idToken, ...values } = data;
+  if (!["management", "rewards"].includes(type)) {
+    throw new HttpsError("invalid-argument", "El tipo de solicitud no es válido.");
+  }
+  if (typeof action !== "string" || !action.trim() || action.length > 100) {
+    throw new HttpsError("invalid-argument", "La acción no es válida.");
+  }
+  await verifyCaller(request, idToken);
+  return callAppsScriptApi({ type, action, ...values, idToken });
+});
 
 async function removeUserPushTokens(uid) {
   const snapshot = await pushTokens.where("uid", "==", uid).get();
