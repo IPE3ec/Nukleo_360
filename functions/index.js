@@ -94,23 +94,6 @@ async function callAppsScript(action, values) {
   return callAppsScriptApi({ type: "management", action, ...values });
 }
 
-exports.almaApi = onCall({ region: "us-central1" }, async (request) => {
-  const data = request.data;
-  if (!data || typeof data !== "object" || Array.isArray(data)) {
-    throw new HttpsError("invalid-argument", "La solicitud no tiene un formato válido.");
-  }
-
-  const { type, action, idToken, ...values } = data;
-  if (!["management", "rewards"].includes(type)) {
-    throw new HttpsError("invalid-argument", "El tipo de solicitud no es válido.");
-  }
-  if (typeof action !== "string" || !action.trim() || action.length > 100) {
-    throw new HttpsError("invalid-argument", "La acción no es válida.");
-  }
-  await verifyCaller(request, idToken);
-  return callAppsScriptApi({ type, action, ...values, idToken });
-});
-
 async function removeUserPushTokens(uid) {
   const snapshot = await pushTokens.where("uid", "==", uid).get();
   for (let offset = 0; offset < snapshot.docs.length; offset += 450) {

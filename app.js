@@ -341,6 +341,11 @@ let currentUser = null;
 let firebaseAuth = null;
 let firebaseFunctionsSdk = null;
 let firebaseFunctions = null;
+let almaApiBridgeFrame = null;
+let almaApiBridgeReady = null;
+let almaApiBridgeReadyResolve = null;
+let almaApiBridgeReadyReject = null;
+const pendingAlmaApiRequests = new Map();
 let firebaseMessagingSdk = null;
 let firebaseMessaging = null;
 let firebaseMessagingSupported = false;
@@ -587,20 +592,97 @@ async function offerLegacyBrowserMigration() {
   }
 }
 
-async function callAlmaApi(type, action, values) {
-  if (!firebaseFunctionsSdk || !firebaseFunctions) {
-    throw new Error(firebaseCloudFeatureError || "Firebase Functions no está disponible. Despliega la función almaApi de NUKLEO360.");
+function handleAlmaApiBridgeMessage(event) {
+  if (!almaApiBridgeFrame || event.source !== almaApiBridgeFrame.contentWindow ||
+      !["https://script.google.com", "https://script.googleusercontent.com"].includes(event.origin)) return;
+
+  const message = event.data;
+  if (message?.type === "alma-bridge-ready" && almaApiBridgeReadyResolve) {
+    almaApiBridgeReadyResolve(almaApiBridgeFrame.contentWindow);
+    almaApiBridgeReadyResolve = null;
+    almaApiBridgeReadyReject = null;
+    return;
   }
-  const invoke = firebaseFunctionsSdk.httpsCallable(firebaseFunctions, "almaApi", { timeout: 30000 });
-  const response = await invoke({
+  if (message?.type !== "alma-api-response" || typeof message.requestId !== "string") return;
+
+  const pending = pendingAlmaApiRequests.get(message.requestId);
+  if (!pending) return;
+  clearTimeout(pending.timeout);
+  pendingAlmaApiRequests.delete(message.requestId);
+  if (typeof message.error === "string" && message.error) {
+    pending.reject(new Error(message.error));
+  } else {
+    pending.resolve(message.result);
+  }
+}
+
+function getAlmaApiBridge() {
+  if (almaApiBridgeReady) return almaApiBridgeReady;
+
+  const apiUrl = new URL(window.ALMA_CONFIG.apiUrl);
+  if (apiUrl.origin !== "https://script.google.com" ||
+      !/^\/macros\/s\/[^/]+\/exec$/.test(apiUrl.pathname)) {
+    throw new Error("La URL de Apps Script no tiene el formato /exec esperado.");
+  }
+  apiUrl.searchParams.set("bridge", "1");
+
+  const frame = document.createElement("iframe");
+  frame.title = "NUKLEO360 API";
+  frame.setAttribute("aria-hidden", "true");
+  frame.tabIndex = -1;
+  frame.style.cssText = "position:fixed;left:-10000px;top:0;width:1px;height:1px;border:0";
+  almaApiBridgeFrame = frame;
+  window.addEventListener("message", handleAlmaApiBridgeMessage);
+
+  almaApiBridgeReady = new Promise((resolve, reject) => {
+    const timeout = setTimeout(() => {
+      reject(new Error("Apps Script no inició el puente de comunicación."));
+    }, 15000);
+    almaApiBridgeReadyResolve = (bridge) => {
+      clearTimeout(timeout);
+      resolve(bridge);
+    };
+    almaApiBridgeReadyReject = (error) => {
+      clearTimeout(timeout);
+      reject(error);
+    };
+    frame.addEventListener("error", () => {
+      almaApiBridgeReadyReject(new Error("No se pudo cargar el puente de Apps Script."));
+    }, { once: true });
+  }).catch((error) => {
+    window.removeEventListener("message", handleAlmaApiBridgeMessage);
+    frame.remove();
+    almaApiBridgeFrame = null;
+    almaApiBridgeReady = null;
+    almaApiBridgeReadyResolve = null;
+    almaApiBridgeReadyReject = null;
+    throw error;
+  });
+
+  frame.src = apiUrl.toString();
+  document.body.append(frame);
+  return almaApiBridgeReady;
+}
+
+async function callAlmaApi(type, action, values) {
+  const bridge = await getAlmaApiBridge();
+  const requestId = newId();
+  const payload = {
     type,
     action,
     ...values,
     idToken: await currentUser.getIdToken(),
+  };
+  const result = await new Promise((resolve, reject) => {
+    const timeout = setTimeout(() => {
+      pendingAlmaApiRequests.delete(requestId);
+      reject(new Error("Apps Script tardó demasiado en responder. Inténtalo nuevamente."));
+    }, 60000);
+    pendingAlmaApiRequests.set(requestId, { resolve, reject, timeout });
+    bridge.postMessage({ type: "alma-api-request", requestId, payload }, "*");
   });
-  const result = response.data;
   if (!result || typeof result !== "object") {
-    throw new Error("Firebase Functions devolvió una respuesta no válida.");
+    throw new Error("Apps Script devolvió una respuesta no válida.");
   }
   if (!result.success) {
     const message = result.message || "No se pudo completar la solicitud.";

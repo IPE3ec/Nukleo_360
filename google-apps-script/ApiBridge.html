@@ -1,0 +1,39 @@
+<!doctype html>
+<html>
+  <head>
+    <base target="_top">
+    <meta charset="utf-8">
+  </head>
+  <body>
+    <script>
+      "use strict";
+
+      const APP_ORIGIN = "https://ipe3ec.github.io";
+
+      window.addEventListener("message", (event) => {
+        if (event.origin !== APP_ORIGIN || event.source !== window.parent) return;
+        const request = event.data;
+        if (!request || request.type !== "alma-api-request" ||
+            typeof request.requestId !== "string" || !request.payload ||
+            typeof request.payload !== "object") return;
+
+        const respond = (result) => {
+          window.parent.postMessage({
+            type: "alma-api-response",
+            requestId: request.requestId,
+            ...result,
+          }, APP_ORIGIN);
+        };
+
+        google.script.run
+          .withSuccessHandler((result) => respond({ result }))
+          .withFailureHandler((error) => respond({
+            error: error?.message || "Apps Script no pudo completar la solicitud.",
+          }))
+          .almaApiBridge(request.payload);
+      });
+
+      window.parent.postMessage({ type: "alma-bridge-ready" }, APP_ORIGIN);
+    </script>
+  </body>
+</html>
