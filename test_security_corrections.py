@@ -6,6 +6,18 @@ ROOT = Path(__file__).resolve().parent
 
 
 class SecurityCorrectionsTests(unittest.TestCase):
+    def test_apps_script_get_returns_json_health_without_missing_admin_template(self):
+        code = (ROOT / "google-apps-script" / "Code.gs").read_text(encoding="utf-8")
+        do_get = code.split("function doGet()", 1)[1].split("function doPost(", 1)[0]
+        self.assertIn('return jsonOutput_({', do_get)
+        self.assertIn('service: "NUKLEO360 API"', do_get)
+        self.assertIn("version: ALMA_BACKEND_VERSION", do_get)
+        self.assertNotIn("createTemplateFromFile", do_get)
+
+    def test_calendar_helpers_do_not_override_apps_script_entry_point(self):
+        calendar = (ROOT / "google-apps-script" / "Calendar.gs").read_text(encoding="utf-8")
+        self.assertNotRegex(calendar, r"\bfunction\s+doGet\s*\(")
+
     def test_quote_global_names_avoid_apps_script_calendar_collisions(self):
         code = (ROOT / "google-apps-script" / "Code.gs").read_text(encoding="utf-8")
         self.assertNotIn("const SPREADSHEET_NAME", code)

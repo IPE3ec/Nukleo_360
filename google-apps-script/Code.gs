@@ -43,10 +43,11 @@ const ALMA_AGENTS = {
 };
 
 function doGet() {
-  return HtmlService.createTemplateFromFile("Admin")
-    .evaluate()
-    .setTitle("IPE3 - Gestión de cotizaciones")
-    .setXFrameOptionsMode(HtmlService.XFrameOptionsMode.ALLOWALL);
+  return jsonOutput_({
+    success: true,
+    service: "NUKLEO360 API",
+    version: ALMA_BACKEND_VERSION,
+  });
 }
 
 function doPost(request) {
