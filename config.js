@@ -1,4 +1,5 @@
 window.ALMA_CONFIG = {
+  nukleoApiUrl: "",
   apiUrl: "https://script.google.com/macros/s/AKfycbzeuvqcbPkwlYrZqYB25YjPwtV90UAg-06eekAFOJb6lHOzPRnWBrLVWAPaJXleM5hUYw/exec",
   firebase: {
     apiKey: "AIzaSyAjIdo0cGKSSCmvtofByGwEB7eyXgLd5BE",

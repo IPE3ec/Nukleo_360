@@ -347,6 +347,18 @@ let almaApiBridgeReady = null;
 let almaApiBridgeReadyResolve = null;
 let almaApiBridgeReadyReject = null;
 const pendingAlmaApiRequests = new Map();
+const NUKLEO_SERVER_ACTIONS = new Set([
+  "accessStatus",
+  "requestAccess",
+  "bootstrap",
+  "listAccessRequests",
+  "resolveAccessRequest",
+  "listAccessUsers",
+  "upsert",
+  "delete",
+  "importProducts",
+  "restore",
+]);
 let firebaseMessagingSdk = null;
 let firebaseMessaging = null;
 let firebaseMessagingSupported = false;
@@ -719,6 +731,32 @@ async function callAlmaApi(type, action, values) {
 
 async function managementRequest(action, values = {}) {
   if (!currentUser) throw new Error("Inicia sesión para continuar.");
+  if (window.ALMA_CONFIG.nukleoApiUrl && NUKLEO_SERVER_ACTIONS.has(action)) {
+    const apiRoot = new URL(window.ALMA_CONFIG.nukleoApiUrl, window.location.origin);
+    if (apiRoot.protocol !== "https:") {
+      throw new Error("La API de NUKLEO360 debe usar HTTPS.");
+    }
+    if (!apiRoot.pathname.endsWith("/")) apiRoot.pathname += "/";
+    const response = await fetch(new URL("management", apiRoot), {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${await currentUser.getIdToken()}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({ action, ...values }),
+    });
+    const responseText = await response.text();
+    let result;
+    try {
+      result = JSON.parse(responseText);
+    } catch {
+      throw new Error(`La API de NUKLEO360 devolvió una respuesta inválida (HTTP ${response.status}).`);
+    }
+    if (!response.ok || !result?.success) {
+      throw new Error(result?.detail || result?.message || "No se pudo completar la solicitud.");
+    }
+    return result;
+  }
   return callAlmaApi("management", action, values);
 }
 

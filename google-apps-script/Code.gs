@@ -1385,6 +1385,7 @@ function getAlmaExistingRecordForNotification_(module, id) {
     }) || null;
   }
   if (!ALMA_MANAGEMENT_SHEETS[module]) return null;
+  if (module === "development") return getAlmaDevelopmentLicenseFromFirestore_(id);
   return readAlmaModuleSheet_(getAlmaManagementSpreadsheet_(), module).find(function (record) {
     return record.id === id;
   }) || null;
@@ -1500,12 +1501,7 @@ function handleControlOpticoLicenseRequest_(data) {
     throw new Error("La identidad de la óptica no es válida.");
   }
 
-  const spreadsheet = getAlmaManagementSpreadsheet_();
-  const sheet = spreadsheet.getSheetByName(ALMA_MANAGEMENT_SHEETS.development);
-  if (!sheet || sheet.getLastRow() < 2) {
-    return { success: true, licensed: false, reason: "not_found" };
-  }
-  const licenses = readAlmaModuleSheet_(spreadsheet, "development").filter(function (record) {
+  const licenses = listAlmaDevelopmentLicensesFromFirestore_().filter(function (record) {
     const matchesEmail = String(record.email || "").trim().toLowerCase() === email;
     return String(record.application || "").trim().toLocaleLowerCase() === "ipe3 control óptico" &&
       (opticaId
@@ -2254,7 +2250,9 @@ function getAlmaManagementRecords_() {
   const spreadsheet = getAlmaManagementSpreadsheet_();
   const records = {};
   Object.keys(ALMA_MANAGEMENT_SHEETS).forEach(function (module) {
-    records[module] = readAlmaModuleSheet_(spreadsheet, module);
+    records[module] = module === "development"
+      ? listAlmaDevelopmentLicensesFromFirestore_()
+      : readAlmaModuleSheet_(spreadsheet, module);
   });
   records.quotes = readAlmaQuotes_(spreadsheet);
   return records;
@@ -2437,6 +2435,10 @@ function upsertAlmaManagementRecord_(module, record) {
     batchUpsertAlmaQuotes_([record]);
     return;
   }
+  if (module === "development") {
+    upsertAlmaDevelopmentLicenseInFirestore_(record);
+    return;
+  }
   const sheet = getAlmaModuleSheet_(getAlmaManagementSpreadsheet_(), module);
   const lastRow = sheet.getLastRow();
   if (lastRow < 2) {
@@ -2460,6 +2462,10 @@ function upsertAlmaManagementRecord_(module, record) {
 function batchUpsertAlmaManagementRecords_(module, records) {
   if (module === "quotes") {
     batchUpsertAlmaQuotes_(records);
+    return;
+  }
+  if (module === "development") {
+    batchUpsertAlmaDevelopmentLicensesInFirestore_(records);
     return;
   }
   const spreadsheet = getAlmaManagementSpreadsheet_();
@@ -2534,6 +2540,10 @@ function batchUpsertAlmaQuotes_(records) {
 
 function deleteAlmaManagementRecord_(module, id) {
   if (module === "quotes") throw new Error("Las cotizaciones recibidas deben conservarse como historial; cambia su estado en lugar de eliminarlas.");
+  if (module === "development") {
+    deleteAlmaDevelopmentLicenseFromFirestore_(id);
+    return;
+  }
   const sheet = getAlmaModuleSheet_(getAlmaManagementSpreadsheet_(), module);
   const safeId = String(id || "");
   if (!/^[A-Za-z0-9._-]{1,100}$/.test(safeId)) throw new Error("El ID del registro no es válido.");

@@ -8,10 +8,13 @@
     <script>
       "use strict";
 
-      const APP_ORIGIN = "https://ipe3ec.github.io";
+      const APP_ORIGINS = new Set([
+        "https://ipe3ec.github.io",
+        "https://corp360-admin-licencias.onrender.com",
+      ]);
 
       window.addEventListener("message", (event) => {
-        if (event.origin !== APP_ORIGIN || event.source !== window.top) return;
+        if (!APP_ORIGINS.has(event.origin) || event.source !== window.top) return;
         const request = event.data;
         if (!request || request.type !== "alma-api-request" ||
             typeof request.requestId !== "string" || !request.payload ||
@@ -22,7 +25,7 @@
             type: "alma-api-response",
             requestId: request.requestId,
             ...result,
-          }, APP_ORIGIN);
+          }, event.origin);
         };
 
         google.script.run
@@ -33,7 +36,9 @@
           .almaApiBridge(request.payload);
       });
 
-      window.top.postMessage({ type: "alma-bridge-ready" }, APP_ORIGIN);
+      APP_ORIGINS.forEach((origin) => {
+        window.top.postMessage({ type: "alma-bridge-ready" }, origin);
+      });
     </script>
   </body>
 </html>
