@@ -1,14 +1,15 @@
-const CACHE_NAME = "ipe3-alma-shell-v71";
+const CACHE_NAME = "ipe3-alma-shell-v72";
 const LEGACY_CACHE_NAME = "ipe3-v3.0.0";
 const APP_SHELL = [
   "./",
   "./index.html",
   "./login.html",
-  "./styles.css?v=51",
-  "./app.js?v=58",
-  "./assets/alma-icon.svg?v=5",
-  "./assets/alma-192.png?v=5",
-  "./assets/alma-512.png?v=5",
+  "./styles.css?v=52",
+  "./app.js?v=59",
+  "./assets/nucleo360-192.png?v=1",
+  "./assets/nucleo360-512.png?v=1",
+  "./assets/nucleo360-favicon.png?v=1",
+  "./assets/nucleo360-logo.svg?v=1",
   "./config.js?v=43",
   "./manifest.webmanifest",
 ];
@@ -20,7 +21,7 @@ self.addEventListener("install", (event) => {
       .then((cache) => cache.addAll(APP_SHELL))
       .then(() => self.skipWaiting())
       .catch((error) => {
-        console.error("NUKLEO360: no se pudo guardar la aplicación para uso sin conexión.", error);
+        console.error("NUCLEO 360: no se pudo guardar la aplicación para uso sin conexión.", error);
         throw error;
       })
   );
@@ -61,20 +62,20 @@ self.addEventListener("push", (event) => {
   event.waitUntil((async () => {
     try {
       const payload = event.data ? event.data.json() : {};
-      const title = payload.notification?.title || "Notificación de NUKLEO360";
+      const title = payload.notification?.title || "Notificación de NUCLEO 360";
       const body = payload.notification?.body || payload.data?.message || "Tienes una actualización.";
       const url = payload.data?.url || new URL("./", self.registration.scope).href;
       await self.registration.showNotification(title, {
         body,
-        icon: "./assets/alma-192.png",
-        badge: "./assets/alma-192.png",
+        icon: "./assets/nucleo360-192.png",
+        badge: "./assets/nucleo360-192.png",
         silent: false,
         vibrate: [180, 90, 180],
         requireInteraction: true,
         data: { url },
       });
     } catch (error) {
-      console.error("NUKLEO360: no se pudo mostrar la notificación push.", error);
+      console.error("NUCLEO 360: no se pudo mostrar la notificación push.", error);
       throw error;
     }
   })());
@@ -86,7 +87,7 @@ self.addEventListener("notificationclick", (event) => {
     const scopeUrl = new URL(self.registration.scope);
     const targetUrl = new URL(event.notification.data?.url || "./", scopeUrl);
     if (targetUrl.origin !== scopeUrl.origin || !targetUrl.pathname.startsWith(scopeUrl.pathname)) {
-      throw new Error("El destino de la notificación está fuera del sitio NUKLEO360.");
+      throw new Error("El destino de la notificación está fuera del sitio NUCLEO 360.");
     }
     const clients = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
     for (const client of clients) {
@@ -100,7 +101,7 @@ self.addEventListener("notificationclick", (event) => {
     }
     await self.clients.openWindow(targetUrl.href);
   })().catch((error) => {
-    console.error("NUKLEO360: no se pudo abrir la sección desde la notificación.", error);
+    console.error("NUCLEO 360: no se pudo abrir la sección desde la notificación.", error);
     throw error;
   }));
 });

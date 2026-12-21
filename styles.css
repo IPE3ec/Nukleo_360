@@ -79,6 +79,20 @@ a { color: inherit; text-decoration: none; }
 .auth-showcase-status > span:last-child { display: grid; gap: 2px; }
 .auth-showcase-status strong { font-size: 11px; }
 .auth-showcase-status small { color: #91a9b1; font-size: 9px; }
+.auth-check {
+  display: grid;
+  width: 28px;
+  height: 28px;
+  flex: 0 0 auto;
+  place-items: center;
+  border: 1px solid rgba(103,215,165,.38);
+  border-radius: 50%;
+  background: rgba(103,215,165,.12);
+  color: #67d7a5;
+  font-size: 15px;
+  font-weight: 900;
+  box-shadow: 0 0 16px rgba(103,215,165,.12);
+}
 .auth-panel { display: flex; flex-direction: column; justify-content: center; padding: 42px 48px 34px; background: linear-gradient(145deg, rgba(18,31,37,.98), rgba(10,21,26,.99)); }
 .auth-eyebrow { margin: 0 0 10px; color: #78bdd0; font-size: 9px; letter-spacing: .15em; }
 .auth-panel h1 { margin: 0; font-size: clamp(28px, 4vw, 38px); letter-spacing: -.045em; line-height: 1.08; }
@@ -115,7 +129,10 @@ a { color: inherit; text-decoration: none; }
 .auth-divider::before, .auth-divider::after { height: 1px; flex: 1; background: #263b43; content: ""; }
 .auth-help { margin: 7px 0 0; color: #aabcc1; font-size: 9px; line-height: 1.45; text-align: center; }
 .auth-access-action { width: 100%; min-height: 42px; margin-top: 8px; border-radius: 10px; }
-.pwa-auth-footer { display: flex; align-items: center; justify-content: center; gap: 8px; margin-top: 10px; padding-top: 10px; border-top: 1px solid rgba(112,151,163,.12); }
+.pwa-auth-footer { display: grid; grid-template-columns: auto minmax(0,1fr); align-items: center; gap: 8px 10px; margin-top: 10px; padding-top: 12px; border-top: 1px solid rgba(112,151,163,.12); }
+.pwa-auth-footer .theme-toggle { grid-row: 1; grid-column: 1; }
+.pwa-auth-footer .pwa-install { grid-row: 1; grid-column: 2; justify-self: end; }
+.pwa-auth-footer .pwa-install-status { grid-row: 2; grid-column: 1 / -1; text-align: center; }
 .pwa-install { min-height: 30px; padding: 5px 7px; color: #bad1d7; }
 .pwa-install-status { margin: 0; color: #aabcc1; font-size: 9px; line-height: 1.4; }
 .pwa-install-status[hidden] { display: none; }
@@ -313,6 +330,7 @@ a { color: inherit; text-decoration: none; }
 }
 .brand { display: flex; align-items: center; gap: 12px; padding: 0 8px 34px; }
 .brand-mark { display: grid; width: 40px; height: 40px; place-items: center; border: 1px solid rgba(255,255,255,.38); border-radius: 12px; background: linear-gradient(145deg, var(--accent-start), var(--accent-end) 72%); color: #042029; font-size: 23px; font-weight: 850; box-shadow: inset 0 2px 1px rgba(255,255,255,.36), inset 0 -3px 4px rgba(0,54,74,.3), 0 5px 13px rgba(var(--accent-rgb),.2); }
+img.brand-mark { display: block; border: 0; border-radius: 11px; background: #f5fbfc; object-fit: contain; box-shadow: 0 7px 18px rgba(var(--accent-rgb),.13); }
 .brand-copy { display: grid; gap: 3px; }
 .brand-copy strong { font-size: 16px; letter-spacing: .11em; }
 .brand-copy strong span { color: var(--cyan); }

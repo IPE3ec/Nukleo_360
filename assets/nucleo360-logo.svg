@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" role="img" aria-labelledby="title desc">
+  <title id="title">NUCLEO 360</title>
+  <desc id="desc">Símbolo hexagonal azul y verde de NUCLEO 360</desc>
+  <g fill="none" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M128 29L196 69V151L128 191L60 151V69Z" stroke="#17365A" stroke-width="10"/>
+    <path d="M128 70L174 96V149L128 175L82 149V96Z" stroke="#17365A" stroke-width="7"/>
+    <path d="M128 29L128 70M196 69L174 96M196 151L174 149M128 191V175M60 151L82 149M60 69L82 96" stroke="#17365A" stroke-width="7"/>
+  </g>
+  <path d="M128 108L151 121V146L128 159L105 146V121Z" fill="#17365A"/>
+  <path d="M128 108L151 121L128 134L105 121Z" fill="#35587F"/>
+  <path d="M128 134V159L105 146V121Z" fill="#1B3D68"/>
+  <g fill="#17365A" stroke="#F5FBFC" stroke-width="7">
+    <circle cx="128" cy="29" r="15"/>
+    <circle cx="128" cy="191" r="15"/>
+    <circle cx="60" cy="69" r="13"/>
+  </g>
+  <g fill="#70C8C2" stroke="#F5FBFC" stroke-width="7">
+    <circle cx="196" cy="69" r="13"/>
+    <circle cx="196" cy="151" r="13"/>
+    <circle cx="60" cy="151" r="13"/>
+  </g>
+</svg>

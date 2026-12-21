@@ -411,7 +411,7 @@ function readNotificationSoundPreference() {
   try {
     return window.localStorage.getItem("alma-notification-sound") === "enabled";
   } catch (error) {
-    console.error("NUKLEO360: no se pudo leer la preferencia de sonido.", error);
+    console.error("NUCLEO 360: no se pudo leer la preferencia de sonido.", error);
     return false;
   }
 }
@@ -420,7 +420,7 @@ function saveNotificationSoundPreference(enabled) {
   try {
     window.localStorage.setItem("alma-notification-sound", enabled ? "enabled" : "disabled");
   } catch (error) {
-    console.error("NUKLEO360: no se pudo guardar la preferencia de sonido.", error);
+    console.error("NUCLEO 360: no se pudo guardar la preferencia de sonido.", error);
   }
 }
 
@@ -468,7 +468,7 @@ function announcePendingNotificationCount() {
   utterance.onerror = (event) => {
     notificationAnnouncementPending = true;
     if (event.error !== "not-allowed" && event.error !== "canceled") {
-      console.error("NUKLEO360: no se pudo leer en voz alta el contador de notificaciones.", event.error);
+      console.error("NUCLEO 360: no se pudo leer en voz alta el contador de notificaciones.", event.error);
     }
   };
   window.speechSynthesis.speak(utterance);
@@ -497,7 +497,7 @@ function unlockSavedNotificationSound() {
   if (!notificationSoundEnabled) return;
   const context = getNotificationAudioContext();
   if (context && context.state !== "running") {
-    context.resume().catch((error) => console.error("NUKLEO360: no se pudo habilitar el audio tras la interacción.", error));
+    context.resume().catch((error) => console.error("NUCLEO 360: no se pudo habilitar el audio tras la interacción.", error));
   }
   announcePendingNotificationCount();
 }
@@ -617,7 +617,7 @@ function normalizeRemoteData(records) {
   if (!records || requiredModules.some((key) => !Array.isArray(records[key])) ||
       (records.products != null && !Array.isArray(records.products)) ||
       (records.development != null && !Array.isArray(records.development))) {
-    throw new Error("Apps Script devolvió datos incompletos para los módulos de NUKLEO360.");
+    throw new Error("Apps Script devolvió datos incompletos para los módulos de NUCLEO 360.");
   }
   return Object.fromEntries(Object.keys(MODULES).map((key) => [key, records[key] || []]));
 }
@@ -733,7 +733,7 @@ function getAlmaApiBridge() {
   apiUrl.searchParams.set("bridge", "1");
 
   const frame = document.createElement("iframe");
-  frame.title = "NUKLEO360 API";
+  frame.title = "NUCLEO 360 API";
   frame.setAttribute("aria-hidden", "true");
   frame.tabIndex = -1;
   frame.style.cssText = "position:fixed;left:-10000px;top:0;width:1px;height:1px;border:0";
@@ -806,7 +806,7 @@ async function managementRequest(action, values = {}) {
   if (window.ALMA_CONFIG.nukleoApiUrl && NUKLEO_SERVER_ACTIONS.has(action)) {
     const apiRoot = new URL(window.ALMA_CONFIG.nukleoApiUrl, window.location.origin);
     if (apiRoot.protocol !== "https:") {
-      throw new Error("La API de NUKLEO360 debe usar HTTPS.");
+      throw new Error("La API de NUCLEO 360 debe usar HTTPS.");
     }
     if (!apiRoot.pathname.endsWith("/")) apiRoot.pathname += "/";
     const response = await fetch(new URL("management", apiRoot), {
@@ -822,7 +822,7 @@ async function managementRequest(action, values = {}) {
     try {
       result = JSON.parse(responseText);
     } catch {
-      throw new Error(`La API de NUKLEO360 devolvió una respuesta inválida (HTTP ${response.status}).`);
+      throw new Error(`La API de NUCLEO 360 devolvió una respuesta inválida (HTTP ${response.status}).`);
     }
     if (!response.ok || !result?.success) {
       throw new Error(result?.detail || result?.message || "No se pudo completar la solicitud.");
@@ -1006,10 +1006,10 @@ function syncNotificationAppBadge() {
         ? navigator.clearAppBadge()
         : navigator.setAppBadge(0);
     Promise.resolve(update).catch((error) => {
-      console.error("NUKLEO360: no se pudo actualizar el distintivo de notificaciones de la PWA.", error);
+      console.error("NUCLEO 360: no se pudo actualizar el distintivo de notificaciones de la PWA.", error);
     });
   } catch (error) {
-    console.error("NUKLEO360: no se pudo actualizar el distintivo de notificaciones de la PWA.", error);
+    console.error("NUCLEO 360: no se pudo actualizar el distintivo de notificaciones de la PWA.", error);
   }
 }
 
@@ -1046,7 +1046,7 @@ function renderPushNotificationControls() {
   button.hidden = false;
   button.textContent = Notification.permission === "granted" ? "Activar notificaciones push" : "Permitir notificaciones push";
   status.textContent = pushRegistrationError ||
-    "Actívalas en cada dispositivo para recibir avisos cuando NUKLEO360 esté en segundo plano.";
+    "Actívalas en cada dispositivo para recibir avisos cuando NUCLEO 360 esté en segundo plano.";
 }
 
 function showNotificationOverlay() {
@@ -1105,7 +1105,7 @@ async function registerPushAfterLogin() {
   } catch (error) {
     pushRegistrationError = error.message || "No se pudo registrar este dispositivo para avisos push.";
     renderPushNotificationControls();
-    console.error("NUKLEO360: no se pudo registrar el dispositivo para avisos push.", error);
+    console.error("NUCLEO 360: no se pudo registrar el dispositivo para avisos push.", error);
   }
 }
 
@@ -1325,7 +1325,7 @@ async function deleteFirebaseAuthUser(button) {
     notify("No puedes eliminar tu propia cuenta de superadministrador.", true);
     return;
   }
-  if (!window.confirm(`¿Eliminar permanentemente la cuenta Firebase de ${email} y revocar su acceso a NUKLEO360? Esta acción no borra cotizaciones ni registros comerciales.`)) return;
+  if (!window.confirm(`¿Eliminar permanentemente la cuenta Firebase de ${email} y revocar su acceso a NUCLEO 360? Esta acción no borra cotizaciones ni registros comerciales.`)) return;
 
   button.disabled = true;
   try {
@@ -1355,7 +1355,7 @@ async function resolveAccessRequest(button) {
     const decisionMessage = decision === "approve" ? "Solicitud aprobada." : "Solicitud rechazada.";
     const deliveryWarnings = [];
     if (!result.notificationSent) deliveryWarnings.push(`no se pudo enviar el correo: ${result.notificationError || "verifica la autorización en Apps Script"}`);
-    if (!result.inAppNotificationSent) deliveryWarnings.push(result.inAppNotificationError || "no se pudo guardar la notificación dentro de NUKLEO360");
+    if (!result.inAppNotificationSent) deliveryWarnings.push(result.inAppNotificationError || "no se pudo guardar la notificación dentro de NUCLEO 360");
     notify(
       deliveryWarnings.length
         ? `${decisionMessage} ${deliveryWarnings.join("; ")}.`
@@ -3374,7 +3374,7 @@ function renderProductReview() {
           const duplicateNote = conflict
             ? `Se detectaron precios distintos (${conflict.prices.map((price) => currency(price)).join(" y ")}). Comprueba las fichas antes de aprobar.`
             : existing
-              ? `El código ya existe en NUKLEO360 con costo ${currency(existing.distributorPrice)}; no se agregará un duplicado.`
+              ? `El código ya existe en NUCLEO 360 con costo ${currency(existing.distributorPrice)}; no se agregará un duplicado.`
               : "";
           return `
             <article class="product-review-card" data-review-card data-review-id="${escapeHtml(product.id)}">
@@ -3496,7 +3496,7 @@ async function loadLocalProductCatalog(force = false) {
     const result = await response.json();
     if (!response.ok) {
       const message = response.status === 404
-        ? "El servidor local está desactualizado. Reinicia NUKLEO360 con python3 server.py y vuelve a cargar."
+        ? "El servidor local está desactualizado. Reinicia NUCLEO 360 con python3 server.py y vuelve a cargar."
         : result.error || `El servidor local respondió ${response.status}.`;
       throw new Error(message);
     }
@@ -3660,7 +3660,7 @@ function renderDocuments() {
   if (companyCatalogError) {
     return `
       <div class="page-heading"><div><p class="eyebrow">ARCHIVO LOCAL</p><h1>Documentos</h1><p>El catálogo lee los nombres y tamaños de los archivos originales, sin copiarlos ni modificarlos.</p></div></div>
-      <section class="error-screen"><h2>No se pudo leer la carpeta IPE3</h2><p>${escapeHtml(companyCatalogError)}</p><p>Inicia NUKLEO360 con <code>python3 server.py</code> desde su carpeta de instalación.</p></section>`;
+      <section class="error-screen"><h2>No se pudo leer la carpeta IPE3</h2><p>${escapeHtml(companyCatalogError)}</p><p>Inicia NUCLEO 360 con <code>python3 server.py</code> desde su carpeta de instalación.</p></section>`;
   }
   if (!companyCatalog) {
     return `<div class="page-heading"><div><p class="eyebrow">ARCHIVO LOCAL</p><h1>Documentos</h1><p>Conectando con la carpeta de la empresa...</p></div></div>`;
@@ -4005,7 +4005,7 @@ function importBackup(file) {
         requiredKeys.some((key) => !Array.isArray(backup.data[key])) ||
         (backup.data.products != null && !Array.isArray(backup.data.products))
       ) {
-        throw new Error("El archivo no tiene el formato de respaldo de NUKLEO360.");
+        throw new Error("El archivo no tiene el formato de respaldo de NUCLEO 360.");
       }
       if (!window.confirm("Se combinarán los registros del archivo por ID en el espacio compartido. ¿Deseas continuar?")) return;
       const records = Object.fromEntries(keys.map((key) => [key, backup.data[key] || []]));
@@ -4115,7 +4115,7 @@ content.addEventListener("click", (event) => {
         email: request.email || "",
         status: "Prospecto",
         paymentStatus: "Pendiente",
-        notes: `Solicitud recibida en NUKLEO360 el ${request.requestedAt || "fecha no disponible"}.`,
+        notes: `Solicitud recibida en NUCLEO 360 el ${request.requestedAt || "fecha no disponible"}.`,
       });
     }
   }
