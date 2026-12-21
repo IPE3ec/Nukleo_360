@@ -546,6 +546,28 @@ function hideStartupScreen(delay = 0) {
   }, delay + 600);
 }
 
+function showStartupScreen(delay = 1750) {
+  const screen = document.querySelector("#startup-screen");
+  if (!screen) return;
+  assembleStartupPixels();
+  screen.hidden = false;
+  screen.classList.remove("is-leaving");
+  hideStartupScreen(delay);
+}
+
+function showSystemLoading(title = "Procesando...", detail = "NUKLEO 360 está sincronizando información") {
+  const overlay = document.querySelector("#system-loading");
+  if (!overlay) return;
+  document.querySelector("#system-loading-title").textContent = title;
+  document.querySelector("#system-loading-detail").textContent = detail;
+  overlay.hidden = false;
+}
+
+function hideSystemLoading() {
+  const overlay = document.querySelector("#system-loading");
+  if (overlay) overlay.hidden = true;
+}
+
 function playLoginSound() {
   const context = getNotificationAudioContext();
   if (!context) return;
@@ -609,6 +631,11 @@ function assembleStartupPixels() {
   const segments = [
     [[128,29],[196,69],[196,151],[128,191],[60,151],[60,69],[128,29]],
     [[128,70],[174,96],[174,149],[128,175],[82,149],[82,96],[128,70]],
+    [[128,108],[151,121],[151,146],[128,159],[105,146],[105,121],[128,108]],
+    [[128,108],[128,134],[105,121],[128,108]],
+    [[128,134],[151,121],[128,108],[128,134]],
+    [[128,134],[128,159],[105,146],[105,121],[128,134]],
+    [[128,134],[128,159],[151,146],[151,121],[128,134]],
   ];
   const nodes = [
     [128,29,15,"navy"], [128,191,15,"navy"], [60,69,13,"navy"],
@@ -1454,6 +1481,7 @@ function showAuthGate(message, isError = false, allowSignOut = false, allowResen
   if (!card.classList.contains("is-entering")) card.classList.add("is-entering");
   const isLoading = /^(Cargando acceso|Verificando autorización)/i.test(String(message || ""));
   card.classList.toggle("is-loading", isLoading);
+  if (isLoading) showStartupScreen(1500);
   setAuthStatus(message, isError);
 }
 
@@ -3976,6 +4004,7 @@ async function handleSubmit(event) {
   const submitButton = recordForm.querySelector('button[type="submit"]');
   const originalButtonContent = submitButton.innerHTML;
   const moduleKey = activeView;
+  showSystemLoading("Guardando información...", `NUKLEO 360 está guardando ${MODULES[moduleKey]?.label || "el registro"}`);
   recordForm.dataset.saving = "true";
   submitButton.disabled = true;
   submitButton.innerHTML = '<span class="button-spinner" aria-hidden="true"></span><span>Guardando...</span>';
@@ -4013,6 +4042,7 @@ async function handleSubmit(event) {
   } catch (error) {
     notify(error.message, true);
   } finally {
+    hideSystemLoading();
     delete recordForm.dataset.saving;
     submitButton.innerHTML = originalButtonContent;
     submitButton.disabled = false;
@@ -4033,6 +4063,7 @@ async function deleteRecord(id, button) {
   const originalButtonContent = button.innerHTML;
   const originalAriaLabel = button.getAttribute("aria-label");
   button.disabled = true;
+  showSystemLoading("Eliminando registro...", "NUKLEO 360 está actualizando la información");
   button.setAttribute("aria-label", "Eliminando registro");
   button.innerHTML = '<span class="button-spinner" aria-hidden="true"></span>';
   try {
@@ -4046,6 +4077,7 @@ async function deleteRecord(id, button) {
   } catch (error) {
     notify(error.message, true);
   } finally {
+    hideSystemLoading();
     button.innerHTML = originalButtonContent;
     button.disabled = false;
     if (originalAriaLabel === null) button.removeAttribute("aria-label");
@@ -4102,6 +4134,7 @@ function importBackup(file) {
 
 document.querySelectorAll(".nav-item").forEach((button) => button.addEventListener("click", () => {
   if (!canAccessView(button.dataset.view)) return;
+  showSystemLoading("Cargando sección...", "NUKLEO 360 está preparando la información");
   dashboardPreviewRole = "";
   applyRoleTheme();
   activeView = button.dataset.view;
@@ -4112,6 +4145,7 @@ document.querySelectorAll(".nav-item").forEach((button) => button.addEventListen
   if (activeView === "products") void loadLocalProductCatalog();
   if (activeView === "calendar") void loadCalendarEvents();
   content.focus();
+  window.setTimeout(hideSystemLoading, 420);
 }));
 
 content.addEventListener("click", (event) => {
@@ -4136,6 +4170,7 @@ content.addEventListener("click", (event) => {
       notify("Esta sección no está disponible para tu perfil.", true);
       return;
     }
+    showSystemLoading("Cargando sección...", "NUKLEO 360 está preparando la información");
     activeView = target.dataset.view;
     render();
     if (activeView === "quote-builder") void loadQuoteBankSettings();
@@ -4143,6 +4178,7 @@ content.addEventListener("click", (event) => {
     if (activeView === "development") void loadOpticaAccessRequests();
     if (activeView === "products") void loadLocalProductCatalog();
     if (activeView === "calendar") void loadCalendarEvents();
+    window.setTimeout(hideSystemLoading, 420);
     return;
   }
   if (target.dataset.action === "new") openModal();

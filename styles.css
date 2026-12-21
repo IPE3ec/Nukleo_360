@@ -249,6 +249,40 @@ a { color: inherit; text-decoration: none; }
   box-shadow: 0 0 12px rgba(var(--accent-rgb),.5);
   animation: startup-progress 1.25s ease-in-out infinite;
 }
+.system-loading {
+  position: fixed;
+  z-index: 900;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  background: rgba(5,12,16,.48);
+  backdrop-filter: blur(8px);
+}
+.system-loading[hidden] { display: none; }
+.system-loading-card {
+  display: grid;
+  min-width: 260px;
+  justify-items: center;
+  gap: 7px;
+  padding: 22px 26px;
+  border: 1px solid rgba(var(--accent-rgb),.22);
+  border-radius: 16px;
+  background: linear-gradient(145deg, rgba(20,36,43,.98), rgba(8,16,21,.98));
+  box-shadow: 0 22px 50px rgba(0,0,0,.36);
+  text-align: center;
+}
+.system-loading-card strong { font-size: 13px; }
+.system-loading-card > span:last-child { color: var(--muted); font-size: 10px; }
+.system-loading-pulse {
+  width: 38px;
+  height: 38px;
+  border: 7px solid rgba(var(--accent-rgb),.12);
+  border-top-color: var(--cyan);
+  border-right-color: rgba(112,200,194,.65);
+  border-radius: 9px;
+  box-shadow: 0 0 18px rgba(var(--accent-rgb),.14);
+  animation: system-loading-pulse .82s cubic-bezier(.55,.15,.45,.85) infinite;
+}
 .theme-toggle {
   display: inline-flex;
   min-height: 38px;
@@ -895,7 +929,21 @@ textarea.field-control { min-height: 84px; resize: vertical; }
   .auth-showcase { min-height: 132px; padding: 18px 20px; }
   .auth-showcase-copy { margin-top: 18px; }
   .auth-showcase-copy h2 { font-size: 24px; }
-  .auth-panel { padding: 22px 20px 18px; }
+  .auth-panel { padding: 18px 20px 14px; }
+  .auth-panel h1 { font-size: 24px; }
+  .auth-description { margin: 6px 0 12px; font-size: 12px; }
+  .auth-form { gap: 9px; }
+  .auth-form input { min-height: 44px; }
+  .auth-form .button { min-height: 44px; }
+  .auth-divider { margin: 10px 0 8px; }
+  .google-login { min-height: 44px; }
+  .signup-button, .password-reset { min-height: 28px; }
+  .auth-help { margin-top: 4px; }
+  .pwa-auth-footer { margin-top: 6px; padding-top: 7px; }
+  .startup-pixel-field { width: 190px; height: 190px; }
+  .startup-name { font-size: 22px; }
+  .startup-progress { width: 160px; }
+  .system-loading-card { min-width: 220px; width: calc(100% - 40px); }
   .quick-nav-grid { grid-template-columns: 1fr; }
   .quick-access-heading { align-items: flex-start; flex-direction: column; }
   .push-enable-button { max-width: 115px; min-height: 30px; font-size: 9px; }
@@ -956,6 +1004,11 @@ textarea.field-control { min-height: 84px; resize: vertical; }
   0% { transform: translateX(-110%); }
   55% { width: 72%; }
   100% { transform: translateX(250%); }
+}
+@keyframes system-loading-pulse {
+  0% { transform: rotate(0deg) scale(.9); opacity: .72; }
+  50% { transform: rotate(180deg) scale(1); opacity: 1; }
+  100% { transform: rotate(360deg) scale(.9); opacity: .72; }
 }
 @keyframes button-spin {
   to { transform: rotate(360deg); }
