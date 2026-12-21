@@ -171,7 +171,7 @@ a { color: inherit; text-decoration: none; }
   display: grid;
   place-content: center;
   justify-items: center;
-  gap: 14px;
+  gap: 8px;
   background:
     radial-gradient(circle at 50% 43%, rgba(var(--accent-rgb),.18), transparent 18rem),
     linear-gradient(145deg, #071219, #0b1a21 58%, #081015);
@@ -192,10 +192,11 @@ a { color: inherit; text-decoration: none; }
   animation: startup-logo-arrive .7s cubic-bezier(.2,.75,.25,1) both;
 }
 .startup-pixel-field {
-  position: absolute;
-  width: 230px;
-  height: 230px;
-  border-radius: 50%;
+  position: relative;
+  width: 196px;
+  height: 196px;
+  margin-bottom: -18px;
+  border-radius: 22px;
   filter: drop-shadow(0 14px 24px rgba(0,0,0,.22));
 }
 .startup-pixel-field span {
@@ -218,7 +219,7 @@ a { color: inherit; text-decoration: none; }
   display: flex;
   align-items: baseline;
   gap: 8px;
-  margin-top: 6px;
+  margin-top: 0;
   color: #edf7f9;
   font-size: 28px;
   font-weight: 800;
@@ -940,7 +941,7 @@ textarea.field-control { min-height: 84px; resize: vertical; }
   .signup-button, .password-reset { min-height: 28px; }
   .auth-help { margin-top: 4px; }
   .pwa-auth-footer { margin-top: 6px; padding-top: 7px; }
-  .startup-pixel-field { width: 190px; height: 190px; }
+  .startup-pixel-field { width: 170px; height: 170px; margin-bottom: -14px; }
   .startup-name { font-size: 22px; }
   .startup-progress { width: 160px; }
   .system-loading-card { min-width: 220px; width: calc(100% - 40px); }
