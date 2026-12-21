@@ -166,6 +166,7 @@ a { color: inherit; text-decoration: none; }
   animation: auth-letter-arrive .16s ease-out forwards;
   text-shadow: 0 0 18px rgba(var(--accent-rgb),.12);
 }
+.auth-title-name { display: inline-block; white-space: nowrap; }
 .auth-title-space { display: inline; }
 #auth-title::after {
   display: inline-block;

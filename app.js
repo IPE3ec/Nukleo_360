@@ -514,7 +514,7 @@ function animateAuthTitle() {
   const prefix = "Bienvenido a ";
   const name = "NUCLEO 360";
   title.setAttribute("aria-label", `${prefix}${name}`);
-  title.innerHTML = `<span>${prefix}</span><span aria-hidden="true">${Array.from(name).map((character, index) => {
+  title.innerHTML = `<span>${prefix}</span><span class="auth-title-name" aria-hidden="true">${Array.from(name).map((character, index) => {
     if (character === " ") return '<span class="auth-title-space">&nbsp;</span>';
     return `<span class="auth-title-letter" style="animation-delay:${90 + index * 72}ms">${character}</span>`;
   }).join("")}</span>`;
