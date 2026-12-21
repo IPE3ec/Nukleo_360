@@ -1541,7 +1541,7 @@ body[data-nucleo-theme="light"] .access-request-role {
   .dashboard-panels { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 @media (max-width: 720px) {
-  .sidebar { width: min(285px, 86vw); }
+  .sidebar { width: min(248px, 72vw); }
   .main-column { width: 100%; margin-left: 0; }
   .dashboard-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .dashboard-panels { grid-template-columns: 1fr; }
