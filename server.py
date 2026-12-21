@@ -1,4 +1,5 @@
 import json
+import ipaddress
 import mimetypes
 import os
 import re
@@ -69,25 +70,29 @@ def read_battery_status():
 
     base = Path("/sys/class/power_supply")
     if base.exists():
-        for supply in base.iterdir():
-            try:
-                values = {item.name: item.read_text().strip() for item in supply.iterdir() if item.is_file()}
-            except OSError:
-                continue
-            if "capacity" in values:
+        try:
+            supplies = base.iterdir()
+            for supply in supplies:
                 try:
-                    battery["level"] = int(values["capacity"])
-                except ValueError:
-                    pass
-            if "status" in values:
-                battery["status"] = values["status"].lower()
-            if "temp" in values:
-                try:
-                    battery["temperature"] = int(values["temp"]) / 10
-                except ValueError:
-                    pass
-            if "health" in values:
-                battery["health"] = values["health"]
+                    values = {item.name: item.read_text().strip() for item in supply.iterdir() if item.is_file()}
+                except OSError:
+                    continue
+                if "capacity" in values:
+                    try:
+                        battery["level"] = int(values["capacity"])
+                    except ValueError:
+                        pass
+                if "status" in values:
+                    battery["status"] = values["status"].lower()
+                if "temp" in values:
+                    try:
+                        battery["temperature"] = int(values["temp"]) / 10
+                    except ValueError:
+                        pass
+                if "health" in values:
+                    battery["health"] = values["health"]
+        except OSError:
+            battery["status"] = "no disponible"
     return battery
 
 
@@ -139,7 +144,11 @@ def read_storage():
 
 
 def read_listening_ports():
-    ports = []
+    ports = set()
+    for raw_port in (os.environ.get("NUCLEO_LISTENING_PORTS") or "").split(","):
+        if raw_port.strip().isdigit():
+            ports.add(int(raw_port.strip()))
+    ports.add(8765)
     result = run_shell("ss -ltn 2>/dev/null || netstat -ltn 2>/dev/null", timeout=5)
     for line in result["stdout"].splitlines():
         for word in line.split():
@@ -147,8 +156,19 @@ def read_listening_ports():
                 continue
             port = word.rsplit(":", 1)[-1]
             if port.isdigit():
-                ports.append(int(port))
-    return sorted(set(ports))
+                ports.add(int(port))
+
+    for proc_file in (Path("/proc/net/tcp"), Path("/proc/net/tcp6")):
+        try:
+            for line in proc_file.read_text().splitlines()[1:]:
+                parts = line.split()
+                if len(parts) < 4 or parts[3] != "0A":
+                    continue
+                port_hex = parts[1].rsplit(":", 1)[-1]
+                ports.add(int(port_hex, 16))
+        except (OSError, ValueError):
+            continue
+    return sorted(ports)
 
 
 def read_processes(limit=30):
@@ -170,7 +190,19 @@ def read_processes(limit=30):
 def read_tailscale_status():
     result = run_shell("tailscale status --json 2>/dev/null", timeout=5)
     if result["exitCode"] != 0:
-        return {"connected": False, "ip": None, "peers": 0, "raw": ""}
+        fallback_ip = os.environ.get("NUCLEO_TAILSCALE_IP")
+        if not fallback_ip:
+            return {"connected": False, "ip": None, "peers": 0, "raw": ""}
+        try:
+            peers = int(os.environ.get("NUCLEO_TAILSCALE_PEERS") or "0")
+        except ValueError:
+            peers = 0
+        return {
+            "connected": True,
+            "ip": fallback_ip,
+            "dnsName": os.environ.get("NUCLEO_TAILSCALE_DNS_NAME"),
+            "peers": peers,
+        }
     try:
         parsed = json.loads(result["stdout"])
         self_status = parsed.get("Self") or {}
@@ -727,23 +759,22 @@ class AlmaHandler(SimpleHTTPRequestHandler):
 
     def is_superadmin_network_request(self):
         peer = self.client_address[0]
-        if peer == "127.0.0.1" or peer == "::1":
+        try:
+            address = ipaddress.ip_address(peer)
+        except ValueError:
+            return False
+        if address.is_loopback:
             return True
-        parts = peer.split(".")
-        if len(parts) == 4:
-            first = int(parts[0]) if parts[0].isdigit() else -1
-            second = int(parts[1]) if parts[1].isdigit() else -1
-            if first == 100 and 64 <= second <= 127:
-                return True
-            if first == 10:
-                return True
-            if first == 192 and second == 168:
-                return True
-            if first == 172 and 16 <= second <= 31:
-                return True
-        return False
+        tailscale_networks = (
+            ipaddress.ip_network("100.64.0.0/10"),
+            ipaddress.ip_network("fd7a:115c:a1e0::/48"),
+        )
+        return any(address in network for network in tailscale_networks)
 
     def do_OPTIONS(self):
+        if not self.is_superadmin_network_request():
+            self.send_json(403, {"error": "Acceso permitido solo desde Tailscale o el servidor local."})
+            return
         self.send_response(204)
         origin = self.headers.get("Origin") or ""
         if origin:
@@ -800,11 +831,11 @@ class AlmaHandler(SimpleHTTPRequestHandler):
         self.send_json(404, {"error": "Ruta no encontrada."})
 
     def do_GET(self):
+        if not self.is_superadmin_network_request():
+            self.send_json(403, {"error": "Acceso permitido solo desde Tailscale o el servidor local."})
+            return
         request = urlsplit(self.path)
         if request.path == "/api/server/status":
-            if not self.is_superadmin_network_request():
-                self.send_json(403, {"error": "Estado permitido solo desde la red privada de Tailscale o el servidor local."})
-                return
             self.send_json(200, server_status())
             return
         if request.path == "/api/product-catalog":
