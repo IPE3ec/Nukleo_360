@@ -562,6 +562,6 @@ class AlmaHandler(SimpleHTTPRequestHandler):
 
 
 if __name__ == "__main__":
-    address = ("127.0.0.1", 8765)
+    address = ("0.0.0.0", 8765)
     print(f"NUKLEO360 disponible en http://{address[0]}:{address[1]}")
     ThreadingHTTPServer(address, AlmaHandler).serve_forever()
