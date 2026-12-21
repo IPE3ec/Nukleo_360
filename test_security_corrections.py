@@ -80,6 +80,13 @@ class SecurityCorrectionsTests(unittest.TestCase):
         self.assertIn("applyRoleNavigation", app)
         self.assertIn("Usuario cliente", app)
 
+    def test_role_navigation_handles_signed_out_users(self):
+        app = (ROOT / "app.js").read_text(encoding="utf-8")
+        navigation = app.split("function applyRoleNavigation()", 1)[1].split(
+            "function applyRoleTheme()", 1
+        )[0]
+        self.assertIn("const allowed = ROLE_VIEWS[currentRole] || [];", navigation)
+
     def test_superadmin_can_log_in_without_a_separate_admin_list(self):
         code = (ROOT / "google-apps-script" / "Code.gs").read_text(encoding="utf-8")
         self.assertIn(

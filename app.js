@@ -4083,6 +4083,7 @@ function renderServers() {
 }
 
 function applyRoleNavigation() {
+  const allowed = ROLE_VIEWS[currentRole] || [];
   document.querySelectorAll(".nav-item").forEach((item) => {
     item.hidden = !allowed.includes(item.dataset.view);
   });
