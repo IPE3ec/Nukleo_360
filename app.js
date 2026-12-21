@@ -575,6 +575,36 @@ function hideSystemLoading() {
   if (overlay) overlay.hidden = true;
 }
 
+function closeMobileNavigation() {
+  sidebar.classList.remove("is-open");
+  const menuButton = document.querySelector("#menu-button");
+  if (menuButton) menuButton.setAttribute("aria-expanded", "false");
+}
+
+async function activateView(view) {
+  if (!canAccessView(view)) {
+    notify("Esta sección no está disponible para tu perfil.", true);
+    return;
+  }
+  closeMobileNavigation();
+  dashboardPreviewRole = "";
+  applyRoleTheme();
+  activeView = view;
+  showSystemLoading("Cargando sección...", "NUKLEO 360 está preparando la información");
+  try {
+    render();
+    if (view === "quote-builder") await loadQuoteBankSettings();
+    else if (view === "users") await loadAccessUsers();
+    else if (view === "development") await loadOpticaAccessRequests();
+    else if (view === "products") await loadLocalProductCatalog();
+    else if (view === "calendar") await loadCalendarEvents();
+    else await Promise.resolve();
+  } finally {
+    closeMobileNavigation();
+    hideSystemLoading();
+  }
+}
+
 function playLoginSound() {
   const context = getNotificationAudioContext();
   if (!context) return;
@@ -4155,18 +4185,8 @@ function importBackup(file) {
 
 document.querySelectorAll(".nav-item").forEach((button) => button.addEventListener("click", () => {
   if (!canAccessView(button.dataset.view)) return;
-  showSystemLoading("Cargando sección...", "NUKLEO 360 está preparando la información");
-  dashboardPreviewRole = "";
-  applyRoleTheme();
-  activeView = button.dataset.view;
-  render();
-  if (activeView === "quote-builder") void loadQuoteBankSettings();
-  if (activeView === "users") void loadAccessUsers();
-  if (activeView === "development") void loadOpticaAccessRequests();
-  if (activeView === "products") void loadLocalProductCatalog();
-  if (activeView === "calendar") void loadCalendarEvents();
+  void activateView(button.dataset.view);
   content.focus();
-  window.setTimeout(hideSystemLoading, 420);
 }));
 
 content.addEventListener("click", (event) => {
@@ -4187,19 +4207,8 @@ content.addEventListener("click", (event) => {
   }
   if (dashboardPreviewRole && !target.closest(".dashboard-preview-real-requests")) return;
   if (target.dataset.view) {
-    if (!canAccessView(target.dataset.view)) {
-      notify("Esta sección no está disponible para tu perfil.", true);
-      return;
-    }
-    showSystemLoading("Cargando sección...", "NUKLEO 360 está preparando la información");
-    activeView = target.dataset.view;
-    render();
-    if (activeView === "quote-builder") void loadQuoteBankSettings();
-    if (activeView === "users") void loadAccessUsers();
-    if (activeView === "development") void loadOpticaAccessRequests();
-    if (activeView === "products") void loadLocalProductCatalog();
-    if (activeView === "calendar") void loadCalendarEvents();
-    window.setTimeout(hideSystemLoading, 420);
+    void activateView(target.dataset.view);
+    content.focus();
     return;
   }
   if (target.dataset.action === "new") openModal();
@@ -4625,6 +4634,12 @@ document.addEventListener("keydown", (event) => {
 document.querySelector("#menu-button").addEventListener("click", (event) => {
   const isOpen = sidebar.classList.toggle("is-open");
   event.currentTarget.setAttribute("aria-expanded", String(isOpen));
+});
+document.addEventListener("click", (event) => {
+  if (!window.matchMedia("(max-width: 720px)").matches) return;
+  if (!sidebar.classList.contains("is-open")) return;
+  if (sidebar.contains(event.target) || event.target.closest("#menu-button")) return;
+  closeMobileNavigation();
 });
 
 notificationSoundEnabled = readNotificationSoundPreference();
