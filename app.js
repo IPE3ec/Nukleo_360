@@ -1594,12 +1594,12 @@ async function handleAuthenticatedUser(user) {
     applyRoleNavigation();
     renderProfileHeader(null);
     showAuthGate("Ingresa con una cuenta autorizada por IPE3.");
-    hideStartupScreen(900);
+    hideStartupScreen(2200);
     return;
   }
   if (!user.emailVerified) {
     showAuthGate("Verifica el correo de esta cuenta y luego vuelve a iniciar sesión.", true, true, true);
-    hideStartupScreen(900);
+    hideStartupScreen(2200);
     return;
   }
 
@@ -1624,7 +1624,7 @@ async function handleAuthenticatedUser(user) {
           ? "Tu solicitud anterior fue rechazada. Puedes solicitar una nueva revisión."
           : "No se pudo determinar el estado de tu acceso. Inténtalo nuevamente.";
       showAuthGate(message, access.status !== "pending" && access.status !== "rejected", true, false, true, access.status === "rejected");
-      hideStartupScreen(900);
+      hideStartupScreen(2200);
       return;
     }
 
@@ -1663,10 +1663,10 @@ async function handleAuthenticatedUser(user) {
       void loadLocalProductCatalog();
       await loadCompanyCatalog();
     }
-    hideStartupScreen(900);
+    hideStartupScreen(2200);
   } catch (error) {
     showAuthGate(error.message || "No se pudo conectar con Apps Script.", true, true);
-    hideStartupScreen(900);
+    hideStartupScreen(2200);
   }
 }
 
@@ -1694,7 +1694,7 @@ async function initializeFirebaseAuth() {
       control.disabled = true;
     });
     setAuthStatus("Faltan datos públicos de Firebase en config.js.", true);
-    hideStartupScreen(900);
+    hideStartupScreen(2200);
     return;
   }
 
@@ -1745,7 +1745,7 @@ async function initializeFirebaseAuth() {
     }
   } catch (error) {
     showAuthGate(`No se pudo iniciar Firebase: ${formatAuthError(error)}`, true);
-    hideStartupScreen(900);
+    hideStartupScreen(2200);
   }
 }
 
