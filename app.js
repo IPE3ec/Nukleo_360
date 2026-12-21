@@ -508,6 +508,18 @@ function setAuthStatus(message, isError = false) {
   status.classList.toggle("is-error", isError);
 }
 
+function animateAuthTitle() {
+  const title = document.querySelector("#auth-title");
+  if (!title) return;
+  const prefix = "Bienvenido a ";
+  const name = "NUCLEO 360";
+  title.setAttribute("aria-label", `${prefix}${name}`);
+  title.innerHTML = `<span>${prefix}</span><span aria-hidden="true">${Array.from(name).map((character, index) => {
+    if (character === " ") return '<span class="auth-title-space">&nbsp;</span>';
+    return `<span class="auth-title-letter" style="animation-delay:${90 + index * 72}ms">${character}</span>`;
+  }).join("")}</span>`;
+}
+
 function formatAuthError(error) {
   const messages = {
     "auth/account-exists-with-different-credential": "Ya existe una cuenta con ese correo. Prueba el método con el que la registraste originalmente.",
@@ -1306,6 +1318,8 @@ function showAuthGate(message, isError = false, allowSignOut = false, allowResen
   document.querySelector("#retry-access").hidden = !allowRetryAccess;
   const card = document.querySelector(".auth-card");
   if (!card.classList.contains("is-entering")) card.classList.add("is-entering");
+  const isLoading = /^(Cargando acceso|Verificando autorización)/i.test(String(message || ""));
+  card.classList.toggle("is-loading", isLoading);
   setAuthStatus(message, isError);
 }
 
@@ -4423,6 +4437,7 @@ document.querySelector("#menu-button").addEventListener("click", (event) => {
 notificationSoundEnabled = readNotificationSoundPreference();
 document.addEventListener("pointerdown", unlockSavedNotificationSound);
 document.addEventListener("keydown", unlockSavedNotificationSound);
+animateAuthTitle();
 initializeFirebaseAuth();
 
 let deferredInstallPrompt = null;

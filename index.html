@@ -14,11 +14,11 @@
     <link rel="manifest" href="./manifest.webmanifest">
     <link rel="icon" href="./assets/alma-icon.svg?v=5" type="image/svg+xml">
     <link rel="apple-touch-icon" href="./assets/alma-192.png?v=5">
-    <link rel="stylesheet" href="./styles.css?v=48">
+    <link rel="stylesheet" href="./styles.css?v=49">
   </head>
   <body>
     <main class="auth-gate" id="auth-gate">
-      <section class="auth-card" aria-labelledby="auth-title">
+      <section class="auth-card is-entering is-loading" aria-labelledby="auth-title">
         <aside class="auth-showcase" aria-label="Información de NUCLEO 360">
           <a class="brand auth-brand" href="https://ipe3ec.github.io/engineering/" aria-label="Volver a IPE3 Engineering">
             <span class="brand-mark" aria-hidden="true">N</span>
@@ -37,6 +37,13 @@
         <div class="auth-panel">
           <p class="eyebrow auth-eyebrow">PORTAL IPE3 ENGINEERING</p>
           <h1 id="auth-title">Bienvenido a NUCLEO 360</h1>
+          <div class="auth-skeleton" id="auth-skeleton" aria-label="Preparando el acceso" aria-hidden="true">
+            <span class="auth-skeleton-line auth-skeleton-line-wide"></span>
+            <span class="auth-skeleton-line auth-skeleton-button"></span>
+            <span class="auth-skeleton-line auth-skeleton-field"></span>
+            <span class="auth-skeleton-line auth-skeleton-field"></span>
+            <span class="auth-skeleton-line auth-skeleton-submit"></span>
+          </div>
           <p class="auth-description">Accede a tu espacio de administrador, cliente o técnico con una cuenta verificada.</p>
           <div class="privacy-banner auth-config-note" id="auth-config-note">
             El acceso no está disponible. Revisa la configuración pública de Firebase.
@@ -253,6 +260,6 @@
     <div class="toast" id="toast" role="status" aria-live="polite"></div>
     <div id="quote-print-root" hidden aria-hidden="true"></div>
     <script src="./config.js?v=43"></script>
-    <script src="./app.js?v=55" defer></script>
+    <script src="./app.js?v=56" defer></script>
   </body>
 </html>
