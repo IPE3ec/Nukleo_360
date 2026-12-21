@@ -223,11 +223,12 @@ const NAV_LABELS = {
   users: "Usuarios",
   calendar: "Calendario",
   documents: "Documentos",
+  servers: "Servidores",
   "quote-builder": "Cotizador",
   ...Object.fromEntries(Object.entries(MODULES).map(([key, value]) => [key, value.label]))
 };
 const ROLE_VIEWS = {
-  superadmin: ["dashboard", "users", "calendar", "documents", "clients", "quotes", "quote-builder", "projects", "tasks", "expenses", "equipment", "products", "development"],
+  superadmin: ["dashboard", "users", "calendar", "documents", "clients", "quotes", "quote-builder", "projects", "tasks", "expenses", "equipment", "products", "development", "servers"],
   admin: ["dashboard", "calendar", "documents", "clients", "quotes", "quote-builder", "projects", "tasks", "expenses", "equipment", "products"],
   tecnico: ["dashboard", "calendar", "projects", "tasks", "equipment"],
   usuario: ["dashboard", "quotes"],
@@ -309,6 +310,12 @@ let clientRewardsLoading = false;
 let clientRewardsError = "";
 let rewardsConsentSubmitting = false;
 let rewardsRedemptionSubmitting = false;
+let serverStatus = null;
+let serverStatusLoading = false;
+let serverStatusError = "";
+let serverCommand = "";
+let serverCommandHistory = [];
+let serverPollingTimer = null;
 let rewardsRequestSequence = 0;
 let editingRecordId = null;
 let toastTimer;
@@ -603,6 +610,7 @@ async function activateView(view) {
     else if (view === "development") await loadOpticaAccessRequests();
     else if (view === "products") await loadLocalProductCatalog();
     else if (view === "calendar") await loadCalendarEvents();
+    else if (view === "servers") await loadServerStatus();
     else await Promise.resolve();
   } finally {
     closeMobileNavigation();
@@ -3907,8 +3915,174 @@ async function loadCompanyCatalog() {
   }
 }
 
+function serverControlBaseUrl() {
+  const configured = String(window.ALMA_CONFIG?.serverControlUrl || "").trim();
+  if (configured) return configured.replace(/\/$/, "");
+  return location.origin;
+}
+
+async function loadServerStatus() {
+  if (currentRole !== "superadmin") return;
+  serverStatusLoading = true;
+  serverStatusError = "";
+  try {
+    const response = await fetch(`${serverControlBaseUrl()}/api/server/status`, {
+      cache: "no-store",
+      headers: { Accept: "application/json" },
+    });
+    const result = await response.json();
+    if (!response.ok) throw new Error(result.error || "No se pudo consultar el servidor.");
+    serverStatus = result;
+  } catch (error) {
+    serverStatusError = error.message || "No se pudo conectar con el servidor del teléfono.";
+  } finally {
+    serverStatusLoading = false;
+    if (activeView === "servers") render();
+  }
+}
+
+async function runServerAction(action, confirmation = "") {
+  if (currentRole !== "superadmin") return;
+  showSystemLoading("Controlando servidor...", "NUKLEO 360 está ejecutando la acción");
+  try {
+    const response = await fetch(`${serverControlBaseUrl()}/api/server/action`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Accept: "application/json" },
+      body: JSON.stringify({ action, confirm: confirmation }),
+    });
+    const result = await response.json();
+    if (!response.ok) throw new Error(result.error || "No se pudo ejecutar la acción.");
+    notify(action === "reboot_phone" ? "Reinicio del teléfono solicitado." : "Acción enviada al servidor.");
+    await loadServerStatus();
+  } catch (error) {
+    notify(error.message || "No se pudo controlar el servidor.", true);
+  } finally {
+    hideSystemLoading();
+  }
+}
+
+async function runServerCommand(command) {
+  if (currentRole !== "superadmin") return;
+  const text = String(command || "").trim();
+  if (!text) return;
+  showSystemLoading("Ejecutando comando...", "NUKLEO 360 está usando la terminal de Termux");
+  try {
+    const response = await fetch(`${serverControlBaseUrl()}/api/server/command`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Accept: "application/json" },
+      body: JSON.stringify({ command: text, confirm: "EJECUTAR" }),
+    });
+    const result = await response.json();
+    if (!response.ok) throw new Error(result.error || "No se pudo ejecutar el comando.");
+    serverCommandHistory.unshift({
+      command: text,
+      exitCode: result.result?.exitCode,
+      stdout: result.result?.stdout || "",
+      stderr: result.result?.stderr || "",
+    });
+    serverCommandHistory = serverCommandHistory.slice(0, 20);
+  } catch (error) {
+    serverCommandHistory.unshift({
+      command: text,
+      exitCode: 1,
+      stdout: "",
+      stderr: error.message || "Error remoto.",
+    });
+  } finally {
+    hideSystemLoading();
+    serverCommand = "";
+    if (activeView === "servers") render();
+  }
+}
+
+function formatBytes(value) {
+  if (!Number.isFinite(Number(value))) return "—";
+  const bytes = Number(value);
+  if (bytes >= 1024 ** 3) return `${(bytes / 1024 ** 3).toFixed(1)} GB`;
+  if (bytes >= 1024 ** 2) return `${(bytes / 1024 ** 2).toFixed(1)} MB`;
+  return `${bytes} B`;
+}
+
+function formatUptime(value) {
+  const seconds = Number(value);
+  if (!Number.isFinite(seconds)) return "—";
+  const days = Math.floor(seconds / 86400);
+  const hours = Math.floor((seconds % 86400) / 3600);
+  const minutes = Math.floor((seconds % 3600) / 60);
+  return days ? `${days} d ${hours} h` : hours ? `${hours} h ${minutes} m` : `${minutes} m`;
+}
+
+function renderServers() {
+  if (currentRole !== "superadmin") {
+    return '<div class="page-heading"><div><p class="eyebrow">SERVIDORES</p><h1>Solo superadministrador</h1></div></div>';
+  }
+  const status = serverStatus;
+  const battery = status?.battery || {};
+  const memory = status?.memory || {};
+  const storage = status?.storage || {};
+  const temperatures = Array.isArray(status?.temperatures) ? status.temperatures : [];
+  const ports = Array.isArray(status?.ports) ? status.ports : [];
+  const processes = Array.isArray(status?.processes) ? status.processes : [];
+  const tailscale = status?.tailscale || {};
+  return `
+    <div class="page-heading server-page-heading">
+      <div><p class="eyebrow">REALME GT · TERMINUX</p><h1>Servidores</h1><p>Monitoreo y control remoto del equipo, servicios y terminal.</p></div>
+      <button class="button button-primary" data-action="server-refresh" type="button">Actualizar</button>
+    </div>
+    ${serverStatusError ? `<div class="privacy-banner"><span class="privacy-icon">!</span><div><strong>No disponible.</strong> ${escapeHtml(serverStatusError)} Abre NUKLEO 360 desde el servidor local o por Tailscale HTTPS.</div></div>` : ""}
+    <section class="stats-grid server-kpis" aria-label="Estado del servidor">
+      <article class="stat-card"><div class="stat-top"><span>Batería</span><span class="stat-icon">▰</span></div><strong class="stat-value">${battery.level != null ? `${battery.level}%` : "—"}</strong><span class="stat-hint">${escapeHtml(battery.status || "desconocido")}${battery.temperature != null ? ` · ${battery.temperature} °C` : ""}</span></article>
+      <article class="stat-card"><div class="stat-top"><span>Temperatura</span><span class="stat-icon">◒</span></div><strong class="stat-value">${temperatures[0]?.celsius != null ? `${temperatures[0].celsius} °C` : "—"}</strong><span class="stat-hint">${escapeHtml(temperatures[0]?.label || "CPU / batería")}</span></article>
+      <article class="stat-card"><div class="stat-top"><span>Memoria</span><span class="stat-icon">▦</span></div><strong class="stat-value">${memory.used != null && memory.total != null ? `${formatBytes(memory.used * 1024)} / ${formatBytes(memory.total * 1024)}` : "—"}</strong><span class="stat-hint">${memory.available != null ? `${formatBytes(memory.available * 1024)} disponible` : "Memoria del sistema"}</span></article>
+      <article class="stat-card"><div class="stat-top"><span>Almacenamiento</span><span class="stat-icon">◫</span></div><strong class="stat-value">${storage.used != null ? formatBytes(storage.used) : "—"}</strong><span class="stat-hint">${storage.free != null ? `${formatBytes(storage.free)} libre` : "Espacio de Termux"}</span></article>
+    </section>
+    <section class="server-grid">
+      <article class="panel server-panel">
+        <div class="panel-heading"><div><h2>Conectividad</h2><p>Tailscale y puertos activos.</p></div><span class="status-badge ${tailscale.connected ? "is-online" : ""}">${tailscale.connected ? "Conectado" : "Sin datos"}</span></div>
+        <div class="server-panel-body">
+          <div class="server-info-grid">
+            <div><span>IP Tailscale</span><strong>${escapeHtml(tailscale.ip || "—")}</strong></div>
+            <div><span>DNS</span><strong>${escapeHtml(tailscale.dnsName || "—")}</strong></div>
+            <div><span>Equipo</span><strong>${escapeHtml(status?.hostname || "Realme GT")}</strong></div>
+            <div><span>Actividad</span><strong>${formatUptime(status?.uptimeSeconds)}</strong></div>
+          </div>
+          <div class="server-port-list">${ports.length ? ports.map((port) => `<button class="server-port" data-action="server-terminal-fill" data-command="curl -I --max-time 3 http://127.0.0.1:${port}/" type="button"><strong>${port}</strong><span>Puerto activo</span></button>`).join("") : '<p class="dashboard-empty">No hay puertos detectados.</p>'}</div>
+        </div>
+      </article>
+      <article class="panel server-panel">
+        <div class="panel-heading"><div><h2>Servicios</h2><p>Reinicio controlado de componentes.</p></div></div>
+        <div class="server-action-grid">
+          ${[
+            ["restart_nukleo","NUKLEO 360","Puerto 8765"],
+            ["restart_staging","Servidor staging","Puerto 8001"],
+            ["restart_production","Servidor producción","Puerto 8000"],
+            ["restart_control","Control Óptico","Puerto 8100"],
+            ["restart_ollama","Ollama","Puerto 11434"],
+          ].map(([action,title,detail]) => `<button class="server-action-card" data-action="server-action" data-server-action="${action}" type="button"><span>↻</span><div><strong>${title}</strong><small>${detail}</small></div></button>`).join("")}
+          <button class="server-action-card server-action-danger" data-action="server-action" data-server-action="reboot_phone" data-confirm="CONFIRMAR" type="button"><span>◉</span><div><strong>Reiniciar teléfono</strong><small>Android completo</small></div></button>
+        </div>
+      </article>
+      <article class="panel server-panel server-terminal">
+        <div class="panel-heading"><div><h2>Terminal de Termux</h2><p>Ejecuta comandos reales con acceso superadministrador.</p></div></div>
+        <form class="server-terminal-form" id="server-terminal-form">
+          <div class="server-command-line"><span>$</span><input id="server-command-input" type="text" maxlength="10000" autocomplete="off" value="${escapeHtml(serverCommand)}" placeholder="Escribe un comando de Termux"></div>
+          <button class="button button-primary" type="submit">Ejecutar</button>
+        </form>
+        <div class="server-terminal-output">${serverCommandHistory.length ? serverCommandHistory.map((item) => `
+          <article class="server-terminal-entry">
+            <div><strong>$ ${escapeHtml(item.command)}</strong><span>Exit ${escapeHtml(item.exitCode)}</span></div>
+            ${item.stdout ? `<pre>${escapeHtml(item.stdout)}</pre>` : ""}
+            ${item.stderr ? `<pre class="is-error">${escapeHtml(item.stderr)}</pre>` : ""}
+          </article>`).join("") : `<p class="dashboard-empty">Sin comandos ejecutados en esta sesión.</p>`}</div>
+      </article>
+      <article class="panel server-panel">
+        <div class="panel-heading"><div><h2>Procesos principales</h2><p>Consumo actual reportado por Termux.</p></div></div>
+        <div class="server-process-list">${processes.length ? processes.map((process) => `<div><strong>${escapeHtml(process.name)}</strong><span>PID ${escapeHtml(process.pid)} · CPU ${escapeHtml(process.cpu)} · RAM ${escapeHtml(process.memory)}%</span></div>`).join("") : '<p class="dashboard-empty">No hay procesos disponibles.</p>'}</div>
+      </article>
+    </section>`;
+}
+
 function applyRoleNavigation() {
-  const allowed = ROLE_VIEWS[currentRole] || [];
   document.querySelectorAll(".nav-item").forEach((item) => {
     item.hidden = !allowed.includes(item.dataset.view);
   });
@@ -3954,6 +4128,8 @@ function render(query = "") {
   });
   content.innerHTML = activeView === "dashboard"
     ? renderDashboard()
+    : activeView === "servers"
+      ? renderServers()
     : activeView === "users"
       ? renderAccessUsers()
     : activeView === "calendar"
@@ -4193,6 +4369,22 @@ document.querySelectorAll(".nav-item").forEach((button) => button.addEventListen
   content.focus();
 }));
 
+content.addEventListener("submit", (event) => {
+  if (event.target.id !== "server-terminal-form") return;
+  event.preventDefault();
+  const input = document.querySelector("#server-command-input");
+  const command = String(input?.value || "").trim();
+  if (!command) return;
+  if (!window.confirm(`¿Ejecutar en Termux?\n\n${command}`)) return;
+  void runServerCommand(command);
+});
+
+window.setInterval(() => {
+  if (activeView === "servers" && currentRole === "superadmin" && !document.hidden) {
+    void loadServerStatus();
+  }
+}, 5000);
+
 content.addEventListener("click", (event) => {
   const target = event.target.closest("[data-view], [data-action]");
   if (!target) return;
@@ -4326,6 +4518,19 @@ content.addEventListener("click", (event) => {
     openModal(data[activeView].find((record) => record.id === target.dataset.id));
   }
   if (target.dataset.action === "delete") deleteRecord(target.dataset.id, target);
+  if (target.dataset.action === "server-refresh") {
+    void loadServerStatus();
+  }
+  if (target.dataset.action === "server-action") {
+    const action = target.dataset.serverAction;
+    const dangerous = target.dataset.confirm === "CONFIRMAR";
+    if (dangerous && !window.confirm("¿Confirmas reiniciar por completo el teléfono Realme?")) return;
+    void runServerAction(action, dangerous ? "CONFIRMAR" : "");
+  }
+  if (target.dataset.action === "server-terminal-fill") {
+    serverCommand = target.dataset.command || "";
+    render();
+  }
   if (target.dataset.action === "more-documents") {
     documentLimit += 100;
     render();

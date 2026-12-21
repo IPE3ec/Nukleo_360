@@ -4,10 +4,11 @@ import os
 import re
 import shutil
 import subprocess
+import time
 import unicodedata
 import xml.etree.ElementTree as ET
 import zipfile
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta, timezone
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path, PurePosixPath
 from urllib.parse import parse_qs, quote, urlsplit
@@ -23,6 +24,295 @@ ALLOWED_EXTENSIONS = {
 }
 INLINE_EXTENSIONS = {".gif", ".jpeg", ".jpg", ".mp4", ".pdf", ".png", ".webp"}
 PROFORMA_TERMS = ("proforma", "cotizacion", "presupuesto")
+
+
+def run_shell(command, timeout=30):
+    try:
+        result = subprocess.run(
+            command,
+            shell=True,
+            executable="/data/data/com.termux/files/usr/bin/bash",
+            capture_output=True,
+            text=True,
+            timeout=timeout,
+            env=os.environ.copy(),
+        )
+        return {
+            "exitCode": result.returncode,
+            "stdout": result.stdout[-12000:],
+            "stderr": result.stderr[-12000:],
+        }
+    except subprocess.TimeoutExpired as error:
+        return {
+            "exitCode": 124,
+            "stdout": str(error.stdout or "")[-12000:],
+            "stderr": "Comando detenido por superar el tiempo límite.",
+        }
+    except OSError as error:
+        return {"exitCode": 127, "stdout": "", "stderr": str(error)}
+
+
+def read_battery_status():
+    battery = {"level": None, "status": "desconocido", "temperature": None, "voltage": None, "health": None}
+    try:
+        result = run_shell("termux-battery-status 2>/dev/null", timeout=5)
+        if result["exitCode"] == 0:
+            parsed = json.loads(result["stdout"])
+            battery["level"] = parsed.get("percentage")
+            battery["status"] = parsed.get("status")
+            battery["temperature"] = parsed.get("temperature")
+            battery["voltage"] = parsed.get("voltage")
+            battery["health"] = parsed.get("health")
+            return battery
+    except (json.JSONDecodeError, OSError):
+        pass
+
+    base = Path("/sys/class/power_supply")
+    if base.exists():
+        for supply in base.iterdir():
+            try:
+                values = {item.name: item.read_text().strip() for item in supply.iterdir() if item.is_file()}
+            except OSError:
+                continue
+            if "capacity" in values:
+                try:
+                    battery["level"] = int(values["capacity"])
+                except ValueError:
+                    pass
+            if "status" in values:
+                battery["status"] = values["status"].lower()
+            if "temp" in values:
+                try:
+                    battery["temperature"] = int(values["temp"]) / 10
+                except ValueError:
+                    pass
+            if "health" in values:
+                battery["health"] = values["health"]
+    return battery
+
+
+def read_temperatures():
+    temperatures = []
+    base = Path("/sys/class/thermal")
+    if not base.exists():
+        return temperatures
+    for zone in sorted(base.glob("thermal_zone*")):
+        try:
+            temperature = int((zone / "temp").read_text().strip()) / 1000
+            label = (zone / "type").read_text().strip() if (zone / "type").exists() else zone.name
+            temperatures.append({"label": label, "celsius": round(temperature, 1)})
+        except (OSError, ValueError):
+            continue
+    return temperatures
+
+
+def read_uptime_seconds():
+    try:
+        return int(float(Path("/proc/uptime").read_text().split()[0]))
+    except (OSError, ValueError, IndexError):
+        return None
+
+
+def read_memory():
+    memory = {"total": None, "available": None, "used": None}
+    try:
+        values = {}
+        for line in Path("/proc/meminfo").read_text().splitlines():
+            parts = line.split()
+            if len(parts) >= 2:
+                values[parts[0].rstrip(":")] = int(parts[1])
+        memory["total"] = values.get("MemTotal")
+        memory["available"] = values.get("MemAvailable")
+        if memory["total"] is not None and memory["available"] is not None:
+            memory["used"] = memory["total"] - memory["available"]
+    except (OSError, ValueError):
+        pass
+    return memory
+
+
+def read_storage():
+    try:
+        usage = shutil.disk_usage(str(Path.home()))
+        return {"total": usage.total, "used": usage.used, "free": usage.free}
+    except OSError:
+        return {"total": None, "used": None, "free": None}
+
+
+def read_listening_ports():
+    ports = []
+    result = run_shell("ss -ltn 2>/dev/null || netstat -ltn 2>/dev/null", timeout=5)
+    for line in result["stdout"].splitlines():
+        for word in line.split():
+            if ":" not in word:
+                continue
+            port = word.rsplit(":", 1)[-1]
+            if port.isdigit():
+                ports.append(int(port))
+    return sorted(set(ports))
+
+
+def read_processes(limit=30):
+    result = run_shell("ps -A -o pid=,comm=,etime=,pcpu=,pmem= 2>/dev/null | sort -k4 -nr | head -n 30", timeout=5)
+    processes = []
+    for line in result["stdout"].splitlines():
+        parts = line.split()
+        if len(parts) >= 5:
+            processes.append({
+                "pid": int(parts[0]) if parts[0].isdigit() else None,
+                "name": parts[1],
+                "elapsed": parts[2],
+                "cpu": parts[3],
+                "memory": parts[4],
+            })
+    return processes[:limit]
+
+
+def read_tailscale_status():
+    result = run_shell("tailscale status --json 2>/dev/null", timeout=5)
+    if result["exitCode"] != 0:
+        return {"connected": False, "ip": None, "peers": 0, "raw": ""}
+    try:
+        parsed = json.loads(result["stdout"])
+        self_status = parsed.get("Self") or {}
+        peers = parsed.get("Peer") or {}
+        return {
+            "connected": bool(self_status),
+            "ip": self_status.get("TailscaleIPs", [None])[0],
+            "dnsName": self_status.get("DNSName"),
+            "peers": len(peers),
+        }
+    except json.JSONDecodeError:
+        return {"connected": False, "ip": None, "peers": 0, "raw": result["stderr"]}
+
+
+def server_status():
+    return {
+        "timestamp": datetime.now(timezone.utc).isoformat(),
+        "hostname": os.uname().nodename,
+        "uptimeSeconds": read_uptime_seconds(),
+        "load": os.getloadavg(),
+        "battery": read_battery_status(),
+        "temperatures": read_temperatures(),
+        "memory": read_memory(),
+        "storage": read_storage(),
+        "ports": read_listening_ports(),
+        "tailscale": read_tailscale_status(),
+        "processes": read_processes(),
+    }
+
+
+def audit_server_action(action, command, result):
+    audit_file = Path.home() / ".local" / "share" / "nukleo-server-actions.jsonl"
+    audit_file.parent.mkdir(parents=True, exist_ok=True)
+    record = {
+        "timestamp": datetime.now(timezone.utc).isoformat(),
+        "action": action,
+        "command": command,
+        "exitCode": result.get("exitCode"),
+    }
+    try:
+        with audit_file.open("a", encoding="utf-8") as output:
+            output.write(json.dumps(record, ensure_ascii=False) + "\n")
+        audit_file.chmod(0o600)
+    except OSError:
+        pass
+
+
+def find_matching_pids(text_fragment):
+    matches = []
+    proc = Path("/proc")
+    if not proc.exists():
+        return matches
+    current_pid = os.getpid()
+    for process_dir in proc.iterdir():
+        if not process_dir.name.isdigit():
+            continue
+        pid = int(process_dir.name)
+        if pid == current_pid:
+            continue
+        try:
+            cmdline = (process_dir / "cmdline").read_bytes().replace(b"\0", b" ").decode("utf-8", "replace")
+        except OSError:
+            continue
+        if text_fragment in cmdline:
+            matches.append(pid)
+    return matches
+
+
+def stop_matching_processes(text_fragment):
+    stopped = []
+    for pid in find_matching_pids(text_fragment):
+        try:
+            os.kill(pid, 15)
+            stopped.append(pid)
+        except (ProcessLookupError, PermissionError):
+            continue
+    time.sleep(0.8)
+    return stopped
+
+
+def execute_server_action(action):
+    home = str(Path.home())
+    nucleus = os.path.join(home, "server-projects", "Nukleo_360")
+    staging = os.path.join(home, "server-projects", "servidor-gt-staging")
+    production = os.path.join(home, "server-projects", "servidor-gt")
+    control = os.path.join(home, "server-projects", "IPE3-Control_Optico")
+
+    if action == "refresh":
+        result = {"exitCode": 0, "stdout": "Estado actualizado.", "stderr": ""}
+        audit_server_action(action, "refresh", result)
+        return result
+    if action == "restart_nukleo":
+        stopped = stop_matching_processes("server-projects/Nukleo_360/server.py")
+        if not stopped:
+            stopped = stop_matching_processes("Nukleo_360/server.py")
+        result = run_shell(
+            f"cd {nucleus} && nohup python3 server.py >>{home}/nukleo360-local.log 2>&1 &",
+            timeout=5,
+        )
+        audit_server_action(action, "python3 server.py", result)
+        return result
+    if action == "restart_ollama":
+        stopped = stop_matching_processes("ollama serve")
+        result = run_shell(
+            f"nohup env OLLAMA_HOST=127.0.0.1:11434 ollama serve >>{home}/ollama.log 2>&1 &",
+            timeout=5,
+        )
+        audit_server_action(action, "ollama serve", result)
+        return result
+    if action == "restart_staging":
+        stopped = stop_matching_processes("uvicorn core_orquestador.main:app --port 8001")
+        result = run_shell(
+            f"cd {staging} && nohup python3 -m uvicorn core_orquestador.main:app --host 0.0.0.0 --port 8001 >>{home}/servidor-gt-staging-8001.log 2>&1 &",
+            timeout=5,
+        )
+        audit_server_action(action, "uvicorn staging 8001", result)
+        return result
+    if action == "restart_production":
+        stopped = stop_matching_processes("uvicorn core_orquestador.main:app --port 8000")
+        result = run_shell(
+            f"cd {production} && nohup python3 -m uvicorn core_orquestador.main:app --host 0.0.0.0 --port 8000 >>{home}/servidor8000.log 2>&1 &",
+            timeout=5,
+        )
+        audit_server_action(action, "uvicorn production 8000", result)
+        return result
+    if action == "restart_control":
+        stopped = stop_matching_processes("python3 -m http.server 8100")
+        result = run_shell(
+            f"nohup python3 -m http.server 8100 --bind 0.0.0.0 --directory {control} >>{home}/control_optico.log 2>&1 &",
+            timeout=5,
+        )
+        audit_server_action(action, "http.server 8100", result)
+        return result
+    if action == "reboot_phone":
+        result = run_shell("termux-reboot", timeout=10)
+        audit_server_action(action, "termux-reboot", result)
+        return result
+    if action == "restart_android":
+        result = run_shell("termux-restart", timeout=10)
+        audit_server_action(action, "termux-restart", result)
+        return result
+    return {"exitCode": 400, "stdout": "", "stderr": "Acción no válida."}
 EMAIL_PATTERN = re.compile(r"[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}", re.IGNORECASE)
 PHONE_PATTERN = re.compile(
     r"(?<!\d)(?:\+?593[\s().-]*)?(?:0?9(?:[\s().-]*\d){8}|0?[2-7](?:[\s().-]*\d){7})(?!\d)"
@@ -435,8 +725,88 @@ class AlmaHandler(SimpleHTTPRequestHandler):
     def __init__(self, *args, **kwargs):
         super().__init__(*args, directory=str(APP_ROOT), **kwargs)
 
+    def is_superadmin_network_request(self):
+        peer = self.client_address[0]
+        if peer == "127.0.0.1" or peer == "::1":
+            return True
+        parts = peer.split(".")
+        if len(parts) == 4:
+            first = int(parts[0]) if parts[0].isdigit() else -1
+            second = int(parts[1]) if parts[1].isdigit() else -1
+            if first == 100 and 64 <= second <= 127:
+                return True
+            if first == 10:
+                return True
+            if first == 192 and second == 168:
+                return True
+            if first == 172 and 16 <= second <= 31:
+                return True
+        return False
+
+    def do_OPTIONS(self):
+        self.send_response(204)
+        origin = self.headers.get("Origin") or ""
+        if origin:
+            self.send_header("Access-Control-Allow-Origin", origin)
+            self.send_header("Vary", "Origin")
+        self.send_header("Access-Control-Allow-Methods", "GET, POST, OPTIONS")
+        self.send_header("Access-Control-Allow-Headers", "Content-Type, Authorization")
+        self.send_header("Access-Control-Max-Age", "600")
+        self.end_headers()
+
+    def do_POST(self):
+        request = urlsplit(self.path)
+        if not self.is_superadmin_network_request():
+            self.send_json(403, {"error": "Acción permitida solo desde la red privada de Tailscale o el servidor local."})
+            return
+        try:
+            length = int(self.headers.get("Content-Length") or "0")
+            payload = json.loads(self.rfile.read(length).decode("utf-8")) if length else {}
+        except (ValueError, json.JSONDecodeError):
+            self.send_json(400, {"error": "El cuerpo debe ser JSON válido."})
+            return
+
+        if request.path == "/api/server/action":
+            action = str(payload.get("action") or "").strip()
+            allowed = {
+                "refresh", "restart_nukleo", "restart_ollama", "restart_staging",
+                "restart_production", "restart_control", "reboot_phone",
+                "restart_android",
+            }
+            if action not in allowed:
+                self.send_json(400, {"error": "Acción no permitida."})
+                return
+            if action in {"reboot_phone", "restart_android"} and payload.get("confirm") != "CONFIRMAR":
+                self.send_json(409, {"error": "Esta acción requiere confirmación explícita."})
+                return
+            result = execute_server_action(action)
+            self.send_json(200 if result["exitCode"] in {0, 124} else 500, {
+                "action": action,
+                "result": result,
+            })
+            return
+        if request.path == "/api/server/command":
+            command = str(payload.get("command") or "").strip()
+            if not command:
+                self.send_json(400, {"error": "Escribe un comando."})
+                return
+            if payload.get("confirm") != "EJECUTAR":
+                self.send_json(409, {"error": "El comando requiere confirmación explícita."})
+                return
+            result = run_shell(command, timeout=60)
+            audit_server_action("terminal", command, result)
+            self.send_json(200, {"command": command, "result": result})
+            return
+        self.send_json(404, {"error": "Ruta no encontrada."})
+
     def do_GET(self):
         request = urlsplit(self.path)
+        if request.path == "/api/server/status":
+            if not self.is_superadmin_network_request():
+                self.send_json(403, {"error": "Estado permitido solo desde la red privada de Tailscale o el servidor local."})
+                return
+            self.send_json(200, server_status())
+            return
         if request.path == "/api/product-catalog":
             try:
                 catalog = json.loads(PRODUCT_CATALOG_FILE.read_text(encoding="utf-8"))
@@ -554,6 +924,12 @@ class AlmaHandler(SimpleHTTPRequestHandler):
         self.send_header("Content-Length", str(len(body)))
         self.send_header("Cache-Control", "no-store")
         self.send_header("X-Content-Type-Options", "nosniff")
+        origin = self.headers.get("Origin") or ""
+        if origin:
+            self.send_header("Access-Control-Allow-Origin", origin)
+            self.send_header("Vary", "Origin")
+        self.send_header("Access-Control-Allow-Methods", "GET, POST, OPTIONS")
+        self.send_header("Access-Control-Allow-Headers", "Content-Type, Authorization")
         self.end_headers()
         self.wfile.write(body)
 

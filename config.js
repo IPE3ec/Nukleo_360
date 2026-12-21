@@ -1,4 +1,5 @@
 window.ALMA_CONFIG = {
+  serverControlUrl: "http://100.95.106.61:8765",
   nukleoApiUrl: "",
   apiUrl: "https://script.google.com/macros/s/AKfycbzeuvqcbPkwlYrZqYB25YjPwtV90UAg-06eekAFOJb6lHOzPRnWBrLVWAPaJXleM5hUYw/exec",
   firebase: {
