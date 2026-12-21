@@ -915,3 +915,159 @@ body[data-role-theme="client"] .client-rewards-history li small { color: #465466
 body[data-role-theme="client"] .rewards-history-points { color: #216442; }
 body[data-role-theme="client"] .rewards-history-points.is-redemption { color: #9c2c2c; }
 body[data-role-theme="client"] .client-rewards-refresh { color: #245f8e; }
+
+/* NUCLEO 360: una navegación principal, una jerarquía visual y transiciones discretas. */
+.app-shell {
+  background:
+    radial-gradient(circle at 82% 0, rgba(var(--accent-rgb), .07), transparent 24rem),
+    linear-gradient(180deg, #091216 0, #081015 100%);
+}
+.sidebar {
+  width: 236px;
+  padding: 22px 12px 16px;
+  background: rgba(8, 16, 21, .96);
+  backdrop-filter: blur(18px);
+}
+.main-column {
+  width: calc(100% - 236px);
+  margin-left: 236px;
+}
+.sidebar .brand {
+  margin: 0 4px 18px;
+  padding: 4px 8px 18px;
+  border-bottom: 1px solid rgba(112,151,163,.12);
+}
+.brand-mark {
+  border-radius: 10px;
+  box-shadow: 0 8px 22px rgba(var(--accent-rgb),.16);
+}
+.nav-label {
+  margin: 0 10px 7px;
+  font-size: 9px;
+}
+.main-nav {
+  gap: 3px;
+  max-height: calc(100vh - 180px);
+  overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(var(--accent-rgb),.18) transparent;
+}
+.nav-item {
+  min-height: 40px;
+  border-radius: 8px;
+  font-size: 12px;
+}
+.nav-item.is-active {
+  position: relative;
+  border-color: rgba(var(--accent-rgb),.18);
+  background: linear-gradient(90deg, rgba(var(--accent-rgb),.15), rgba(var(--accent-rgb),.035));
+}
+.nav-item.is-active::before {
+  position: absolute;
+  left: -12px;
+  width: 3px;
+  height: 22px;
+  border-radius: 0 4px 4px 0;
+  background: var(--cyan);
+  box-shadow: 0 0 12px rgba(var(--accent-rgb),.55);
+  content: "";
+}
+.topbar {
+  min-height: 64px;
+  background: rgba(8,16,21,.82);
+}
+.content {
+  max-width: 1380px;
+  padding-top: 28px;
+}
+.page-heading {
+  align-items: center;
+  margin-bottom: 20px;
+  padding-bottom: 18px;
+  border-bottom: 1px solid rgba(112,151,163,.12);
+}
+.page-heading h1 {
+  font-size: clamp(24px, 3vw, 30px);
+}
+.page-heading p {
+  margin-top: 6px;
+}
+.stats-grid {
+  gap: 12px;
+  margin-bottom: 16px;
+}
+.stat-card {
+  min-height: 118px;
+  border-radius: 12px;
+  box-shadow: 0 8px 20px rgba(0,0,0,.16);
+}
+.stat-card:hover {
+  transform: translateY(-3px);
+}
+.dashboard-kpis {
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+}
+.dashboard-panels {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+}
+.dashboard-panels > .panel {
+  border-radius: 12px;
+  box-shadow: 0 8px 18px rgba(0,0,0,.16);
+}
+.panel-heading {
+  padding: 15px 16px;
+}
+.dashboard-panel-body {
+  padding: 15px 16px;
+}
+.activity-row,
+.dashboard-list-row {
+  min-height: 46px;
+}
+.table-toolbar,
+.table-wrap,
+.calendar-panel,
+.product-review-card,
+.document-panel {
+  border-radius: 12px;
+  box-shadow: 0 8px 18px rgba(0,0,0,.14);
+}
+.app-footer {
+  min-height: 44px;
+  margin: 0 34px;
+  border-top-color: rgba(112,151,163,.10);
+}
+@keyframes nucleo-enter {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .content > :not(.modal) {
+    animation: nucleo-enter .28s cubic-bezier(.2,.7,.25,1) both;
+  }
+  .sidebar,
+  .topbar {
+    animation: nucleo-enter .22s ease-out both;
+  }
+  .stat-card:nth-child(2) { animation-delay: 35ms; }
+  .stat-card:nth-child(3) { animation-delay: 70ms; }
+  .stat-card:nth-child(4) { animation-delay: 105ms; }
+  .stat-card:nth-child(5) { animation-delay: 140ms; }
+  .stat-card:nth-child(6) { animation-delay: 175ms; }
+}
+@media (max-width: 1050px) {
+  .sidebar { width: 220px; }
+  .main-column { width: calc(100% - 220px); margin-left: 220px; }
+  .dashboard-kpis { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .dashboard-panels { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 720px) {
+  .sidebar { width: min(285px, 86vw); }
+  .main-column { width: 100%; margin-left: 0; }
+  .dashboard-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .dashboard-panels { grid-template-columns: 1fr; }
+  .content { padding: 20px 14px 18px; }
+  .app-footer { margin: 0 14px; }
+  .main-nav { max-height: calc(100vh - 150px); }
+}

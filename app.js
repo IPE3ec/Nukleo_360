@@ -1715,31 +1715,12 @@ function renderDashboard(query = "", isRolePreview = false) {
   const activity = Object.entries(MODULES).flatMap(([key, module]) =>
     data[key].map((record) => ({ key, label: module.label, title: record.name || record.title || record.description || record.code || "Registro", date: record.updatedAt || record.createdAt }))
   ).sort((a, b) => String(b.date).localeCompare(String(a.date))).slice(0, 6);
-  const quickAccess = [
-    { key: "clients", icon: "◉", title: "Clientes", detail: "Contactos y seguimiento", count: data.clients.length },
-    { key: "quotes", icon: "▤", title: "Cotizaciones", detail: "Oportunidades y ventas", count: data.quotes.length },
-    { key: "projects", icon: "▦", title: "Proyectos", detail: "Planificación y entregas", count: openProjects.length },
-    { key: "tasks", icon: "✓", title: "Actividades", detail: "Pendientes y vencimientos", count: openTasks.length },
-    { key: "expenses", icon: "$", title: "Gastos", detail: "Pagos y costos operativos", count: data.expenses.length },
-    { key: "equipment", icon: "⌘", title: "Equipos", detail: "Asignación y mantenimiento", count: data.equipment.length },
-    {
-      key: "products",
-      icon: "▣",
-      title: "Productos",
-      detail: localProductCatalog
-        ? `${localProductCatalog.products.length} fichas locales · ${productPlan.planned.length} listas`
-        : "Catálogo y precios de venta",
-      count: data.products.length
-    }
-  ];
-
   return `
     <div class="page-heading">
       <div><p class="eyebrow">PANEL DE ADMINISTRADOR</p><h1>Resumen operativo</h1><p>Indicadores de cotizaciones, proyectos, actividades, gastos e inventario.</p></div>
       <button class="button button-primary" data-action="new" type="button"><span aria-hidden="true">+</span> Crear registro</button>
     </div>
     ${["superadmin", "admin"].includes(currentRole) ? renderAccessRequestsPanel() : ""}
-    ${currentRole === "superadmin" ? renderDashboardPreviewControls() : ""}
     <section class="stats-grid dashboard-kpis" aria-label="Indicadores generales">
       <article class="stat-card"><div class="stat-top"><span>Clientes</span><span class="stat-icon">◉</span></div><strong class="stat-value">${data.clients.length}</strong><span class="stat-hint">registrados</span></article>
       <article class="stat-card"><div class="stat-top"><span>Cotizaciones</span><span class="stat-icon">▤</span></div><strong class="stat-value">${data.quotes.length}</strong><span class="stat-hint">${escapeHtml(currency(amountTotal(data.quotes)))} cotizados</span></article>
@@ -1747,17 +1728,6 @@ function renderDashboard(query = "", isRolePreview = false) {
       <article class="stat-card"><div class="stat-top"><span>Actividades pendientes</span><span class="stat-icon">✓</span></div><strong class="stat-value">${openTasks.length}</strong><span class="stat-hint">${overdueTasks.length} atrasadas · ${upcomingTasks.length} próximas</span></article>
       <article class="stat-card"><div class="stat-top"><span>Productos en Sheets</span><span class="stat-icon">▣</span></div><strong class="stat-value">${data.products.length}</strong><span class="stat-hint">aprobados y sincronizados</span></article>
       <article class="stat-card"><div class="stat-top"><span>OCR por revisar</span><span class="stat-icon">⌕</span></div><strong class="stat-value">${productPlan ? productPlan.reviewCount : localProductCatalogLoading ? "…" : "—"}</strong><span class="stat-hint">${productPlan ? `${productPlan.planned.length} listos para importar` : "Catálogo local Tecnoglobal"}</span></article>
-    </section>
-    <section class="quick-access" aria-labelledby="quick-access-title">
-      <div class="quick-access-heading"><div><p class="eyebrow">NAVEGACIÓN DIRECTA</p><h2 id="quick-access-title">Accesos rápidos</h2></div><p>Abre cada área y continúa la gestión desde aquí.</p></div>
-      <div class="quick-nav-grid">
-        ${quickAccess.map((item) => `
-          <button class="quick-nav-card" data-view="${item.key}" type="button" aria-label="Abrir ${escapeHtml(item.title)}">
-            <span class="quick-nav-icon" aria-hidden="true">${item.icon}</span>
-            <span class="quick-nav-copy"><strong>${escapeHtml(item.title)}</strong><small>${escapeHtml(item.detail)}</small></span>
-            <span class="quick-nav-count">${item.count}</span>
-          </button>`).join("")}
-      </div>
     </section>
     <div class="dashboard-panels">
       <section class="panel">
@@ -2010,11 +1980,6 @@ function renderTechnicianDashboard() {
   const dueTasks = openTasks.filter((task) => task.dueDate && task.dueDate <= today);
   const activeProjects = data.projects.filter((project) => !["Completado", "Pausado"].includes(project.status));
   const maintenanceEquipment = data.equipment.filter((equipment) => equipment.status === "En mantenimiento");
-  const quickAccess = [
-    { key: "projects", icon: "▦", title: "Proyectos", detail: "Proyectos operativos", count: activeProjects.length },
-    { key: "tasks", icon: "✓", title: "Actividades", detail: "Pendientes y vencidas", count: openTasks.length },
-    { key: "equipment", icon: "⌘", title: "Equipos", detail: "Inventario operativo", count: data.equipment.length },
-  ];
   return `
     <div class="page-heading">
       <div><p class="eyebrow">PANEL TÉCNICO</p><h1>Operaciones de campo</h1><p>Revisa proyectos, actividades pendientes y equipos del equipo técnico.</p></div>
@@ -2024,10 +1989,6 @@ function renderTechnicianDashboard() {
       <article class="stat-card"><div class="stat-top"><span>Proyectos activos</span><span class="stat-icon">▦</span></div><strong class="stat-value">${activeProjects.length}</strong><span class="stat-hint">en curso o planificación</span></article>
       <article class="stat-card"><div class="stat-top"><span>Actividades abiertas</span><span class="stat-icon">✓</span></div><strong class="stat-value">${openTasks.length}</strong><span class="stat-hint">${dueTasks.length} vencidas o para hoy</span></article>
       <article class="stat-card"><div class="stat-top"><span>Equipos en mantenimiento</span><span class="stat-icon">⌘</span></div><strong class="stat-value">${maintenanceEquipment.length}</strong><span class="stat-hint">${data.equipment.length} equipos registrados</span></article>
-    </section>
-    <section class="quick-access" aria-labelledby="technician-access-title">
-      <div class="quick-access-heading"><div><p class="eyebrow">HERRAMIENTAS DE TRABAJO</p><h2 id="technician-access-title">Accesos rápidos</h2></div><p>Información operativa para el trabajo técnico.</p></div>
-      <div class="quick-nav-grid">${quickAccess.map((item) => `<button class="quick-nav-card" data-view="${item.key}" type="button"><span class="quick-nav-icon" aria-hidden="true">${item.icon}</span><span class="quick-nav-copy"><strong>${item.title}</strong><small>${item.detail}</small></span><span class="quick-nav-count">${item.count}</span></button>`).join("")}</div>
     </section>
     <section class="panel technician-task-panel">
       <div class="panel-heading"><div><h2>Actividades prioritarias</h2><p>Vencidas o con fecha límite de hoy.</p></div><button class="text-button" data-view="tasks" type="button">Ver actividades</button></div>
@@ -4477,7 +4438,7 @@ if (isInstalled) {
 window.addEventListener("beforeinstallprompt", (event) => {
   event.preventDefault();
   deferredInstallPrompt = event;
-  installButton.textContent = "Instalar NUKLEO360";
+  installButton.textContent = "Instalar NUCLEO 360";
   installStatus.textContent = "Instálala para abrirla desde la pantalla de inicio, como una aplicación.";
 });
 
@@ -4491,7 +4452,7 @@ installButton.addEventListener("click", async () => {
   const { outcome } = await deferredInstallPrompt.userChoice;
   deferredInstallPrompt = null;
   installStatus.textContent = outcome === "accepted"
-    ? "NUKLEO360 se está instalando en tu dispositivo."
+    ? "NUCLEO 360 se está instalando en tu dispositivo."
     : "Puedes instalarla cuando quieras desde el menú del navegador.";
 });
 
