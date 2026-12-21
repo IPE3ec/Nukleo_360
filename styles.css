@@ -193,8 +193,8 @@ a { color: inherit; text-decoration: none; }
 }
 .startup-pixel-field {
   position: relative;
-  width: 196px;
-  height: 196px;
+  width: 224px;
+  height: 224px;
   margin-bottom: -18px;
   border-radius: 22px;
   filter: drop-shadow(0 14px 24px rgba(0,0,0,.22));
@@ -941,7 +941,7 @@ textarea.field-control { min-height: 84px; resize: vertical; }
   .signup-button, .password-reset { min-height: 28px; }
   .auth-help { margin-top: 4px; }
   .pwa-auth-footer { margin-top: 6px; padding-top: 7px; }
-  .startup-pixel-field { width: 170px; height: 170px; margin-bottom: -14px; }
+  .startup-pixel-field { width: 188px; height: 188px; margin-bottom: -14px; }
   .startup-name { font-size: 22px; }
   .startup-progress { width: 160px; }
   .system-loading-card { min-width: 220px; width: calc(100% - 40px); }
