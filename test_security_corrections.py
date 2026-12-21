@@ -94,6 +94,16 @@ class SecurityCorrectionsTests(unittest.TestCase):
         self.assertIn('data-action="cancel-server-command"', app)
         self.assertNotIn('window.confirm(`¿Ejecutar en Termux?', app)
 
+    def test_mobile_navigation_keeps_workspace_visible(self):
+        styles = (ROOT / "styles.css").read_text(encoding="utf-8")
+        mobile = styles.split("@media (max-width: 720px)", 1)[1].split(
+            "@media (max-width: 420px)", 1
+        )[0]
+        self.assertIn("width: min(248px, 58vw)", mobile)
+        self.assertEqual(styles.count("width: min(248px, 58vw)"), 2)
+        self.assertNotIn("width: min(248px, 72vw)", styles)
+        self.assertNotIn("backdrop-filter: blur(2px)", mobile)
+
     def test_server_control_uses_authenticated_workers_url(self):
         app = (ROOT / "app.js").read_text(encoding="utf-8")
         config = (ROOT / "config.js").read_text(encoding="utf-8")
