@@ -579,6 +579,9 @@ function closeMobileNavigation() {
   sidebar.classList.remove("is-open");
   const menuButton = document.querySelector("#menu-button");
   if (menuButton) menuButton.setAttribute("aria-expanded", "false");
+  const backdrop = document.querySelector("#mobile-sidebar-backdrop");
+  if (backdrop) backdrop.hidden = true;
+  document.body.classList.remove("mobile-menu-open");
 }
 
 async function activateView(view) {
@@ -3962,8 +3965,7 @@ function render(query = "") {
       : renderModule(activeView, query);
   document.querySelector("#add-button").hidden =
     ["dashboard", "users", "documents", "calendar", "quote-builder"].includes(activeView) || !canWriteModule(activeView);
-  sidebar.classList.remove("is-open");
-  document.querySelector("#menu-button").setAttribute("aria-expanded", "false");
+  closeMobileNavigation();
 }
 
 function openModal(record = null) {
@@ -4622,7 +4624,9 @@ document.querySelector("#cancel-modal").addEventListener("click", closeModal);
 modalOverlay.addEventListener("click", (event) => { if (event.target === modalOverlay) closeModal(); });
 document.addEventListener("keydown", (event) => {
   if (event.key !== "Escape") return;
-  if (!modalOverlay.hidden) closeModal();
+  if (sidebar.classList.contains("is-open")) {
+    closeMobileNavigation();
+  } else if (!modalOverlay.hidden) closeModal();
   else if (!notificationOverlay.hidden) {
     notificationOverlay.hidden = true;
     document.querySelector("#notification-button").setAttribute("aria-expanded", "false");
@@ -4634,7 +4638,12 @@ document.addEventListener("keydown", (event) => {
 document.querySelector("#menu-button").addEventListener("click", (event) => {
   const isOpen = sidebar.classList.toggle("is-open");
   event.currentTarget.setAttribute("aria-expanded", String(isOpen));
+  const backdrop = document.querySelector("#mobile-sidebar-backdrop");
+  if (backdrop) backdrop.hidden = !isOpen;
+  document.body.classList.toggle("mobile-menu-open", isOpen);
 });
+document.querySelector("#sidebar-close").addEventListener("click", closeMobileNavigation);
+document.querySelector("#mobile-sidebar-backdrop").addEventListener("click", closeMobileNavigation);
 document.addEventListener("click", (event) => {
   if (!window.matchMedia("(max-width: 720px)").matches) return;
   if (!sidebar.classList.contains("is-open")) return;

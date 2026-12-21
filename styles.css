@@ -434,6 +434,8 @@ img.brand-mark { display: block; border: 0; border-radius: 11px; background: #f5
 .notification-count { position: absolute; top: -5px; right: -5px; display: grid; min-width: 17px; height: 17px; place-items: center; padding: 0 4px; border: 2px solid var(--bg); border-radius: 999px; background: var(--red); color: #fff; font-size: 9px; font-weight: 750; line-height: 1; }
 .notification-count[hidden] { display: none; }
 .menu-button { display: none; }
+.sidebar-close { display: none; }
+.mobile-sidebar-backdrop { display: none; }
 .button:focus-visible, .icon-button:focus-visible, .text-button:focus-visible,
 .activity-row:focus-visible, .module-link:focus-visible, .dashboard-list-row:focus-visible,
 .dashboard-catalog-link:focus-visible, .records-table button:focus-visible, .document-open:focus-visible {
@@ -856,8 +858,35 @@ textarea.field-control { min-height: 84px; resize: vertical; }
   .topbar-actions .button-quiet:not(#sign-out) { display: none; }
 }
 @media (max-width: 720px) {
-  .sidebar { width: min(285px, 86vw); transform: translateX(-101%); transition: transform .2s ease; box-shadow: 14px 0 40px rgba(0,0,0,.2); }
+  body.mobile-menu-open { overflow: hidden; }
+  .sidebar { width: min(248px, 72vw); transform: translateX(-101%); transition: transform .22s cubic-bezier(.2,.75,.25,1); box-shadow: 14px 0 40px rgba(0,0,0,.24); }
   .sidebar.is-open { transform: translateX(0); }
+  .sidebar-close {
+    position: absolute;
+    top: 10px;
+    right: 10px;
+    z-index: 2;
+    display: grid;
+    width: 34px;
+    height: 34px;
+    place-items: center;
+    border: 1px solid rgba(112,151,163,.22);
+    border-radius: 9px;
+    background: rgba(8,16,21,.92);
+    color: var(--text);
+    font-size: 20px;
+  }
+  .sidebar .brand { padding-right: 42px; }
+  .mobile-sidebar-backdrop {
+    position: fixed;
+    z-index: 19;
+    inset: 0;
+    display: block;
+    border: 0;
+    background: rgba(2,8,11,.52);
+    backdrop-filter: blur(2px);
+  }
+  .mobile-sidebar-backdrop[hidden] { display: none; }
   .main-column { width: 100%; margin-left: 0; }
   .topbar { min-height: 62px; padding: 0 14px; }
   .menu-button { display: grid; flex: 0 0 auto; }
