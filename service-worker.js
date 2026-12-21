@@ -1,11 +1,11 @@
-const CACHE_NAME = "ipe3-alma-shell-v74";
+const CACHE_NAME = "ipe3-alma-shell-v75";
 const LEGACY_CACHE_NAME = "ipe3-v3.0.0";
 const APP_SHELL = [
   "./",
   "./index.html",
   "./login.html",
-  "./styles.css?v=54",
-  "./app.js?v=61",
+  "./styles.css?v=55",
+  "./app.js?v=62",
   "./assets/nucleo360-192.png?v=1",
   "./assets/nucleo360-512.png?v=1",
   "./assets/nucleo360-favicon.png?v=1",
@@ -21,7 +21,7 @@ self.addEventListener("install", (event) => {
       .then((cache) => cache.addAll(APP_SHELL))
       .then(() => self.skipWaiting())
       .catch((error) => {
-        console.error("NUCLEO 360: no se pudo guardar la aplicación para uso sin conexión.", error);
+        console.error("NUKLEO 360: no se pudo guardar la aplicación para uso sin conexión.", error);
         throw error;
       })
   );
@@ -62,7 +62,7 @@ self.addEventListener("push", (event) => {
   event.waitUntil((async () => {
     try {
       const payload = event.data ? event.data.json() : {};
-      const title = payload.notification?.title || "Notificación de NUCLEO 360";
+      const title = payload.notification?.title || "Notificación de NUKLEO 360";
       const body = payload.notification?.body || payload.data?.message || "Tienes una actualización.";
       const url = payload.data?.url || new URL("./", self.registration.scope).href;
       await self.registration.showNotification(title, {
@@ -75,7 +75,7 @@ self.addEventListener("push", (event) => {
         data: { url },
       });
     } catch (error) {
-      console.error("NUCLEO 360: no se pudo mostrar la notificación push.", error);
+      console.error("NUKLEO 360: no se pudo mostrar la notificación push.", error);
       throw error;
     }
   })());
@@ -87,7 +87,7 @@ self.addEventListener("notificationclick", (event) => {
     const scopeUrl = new URL(self.registration.scope);
     const targetUrl = new URL(event.notification.data?.url || "./", scopeUrl);
     if (targetUrl.origin !== scopeUrl.origin || !targetUrl.pathname.startsWith(scopeUrl.pathname)) {
-      throw new Error("El destino de la notificación está fuera del sitio NUCLEO 360.");
+      throw new Error("El destino de la notificación está fuera del sitio NUKLEO 360.");
     }
     const clients = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
     for (const client of clients) {
@@ -101,7 +101,7 @@ self.addEventListener("notificationclick", (event) => {
     }
     await self.clients.openWindow(targetUrl.href);
   })().catch((error) => {
-    console.error("NUCLEO 360: no se pudo abrir la sección desde la notificación.", error);
+    console.error("NUKLEO 360: no se pudo abrir la sección desde la notificación.", error);
     throw error;
   }));
 });

@@ -1311,7 +1311,7 @@ body[data-nucleo-theme="light"] .access-request-role {
   color: #16232d;
 }
 
-/* NUCLEO 360: una navegación principal, una jerarquía visual y transiciones discretas. */
+/* NUKLEO 360: una navegación principal, una jerarquía visual y transiciones discretas. */
 .app-shell {
   background:
     radial-gradient(circle at 82% 0, rgba(var(--accent-rgb), .07), transparent 24rem),
