@@ -87,6 +87,13 @@ class SecurityCorrectionsTests(unittest.TestCase):
         )[0]
         self.assertIn("const allowed = ROLE_VIEWS[currentRole] || [];", navigation)
 
+    def test_terminal_uses_inline_confirmation(self):
+        app = (ROOT / "app.js").read_text(encoding="utf-8")
+        self.assertIn("let serverCommandPending = \"\";", app)
+        self.assertIn('data-action="confirm-server-command"', app)
+        self.assertIn('data-action="cancel-server-command"', app)
+        self.assertNotIn('window.confirm(`¿Ejecutar en Termux?', app)
+
     def test_superadmin_can_log_in_without_a_separate_admin_list(self):
         code = (ROOT / "google-apps-script" / "Code.gs").read_text(encoding="utf-8")
         self.assertIn(

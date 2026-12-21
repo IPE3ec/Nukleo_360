@@ -314,6 +314,7 @@ let serverStatus = null;
 let serverStatusLoading = false;
 let serverStatusError = "";
 let serverCommand = "";
+let serverCommandPending = "";
 let serverCommandHistory = [];
 let serverPollingTimer = null;
 let rewardsRequestSequence = 0;
@@ -4067,6 +4068,14 @@ function renderServers() {
         <form class="server-terminal-form" id="server-terminal-form">
           <div class="server-command-line"><span>$</span><input id="server-command-input" type="text" maxlength="10000" autocomplete="off" value="${escapeHtml(serverCommand)}" placeholder="Escribe un comando de Termux"></div>
           <button class="button button-primary" type="submit">Ejecutar</button>
+              ${serverCommandPending ? `
+                <div class="server-terminal-confirm">
+                  <div><strong>Confirmar ejecución</strong><code>${escapeHtml(serverCommandPending)}</code></div>
+                  <div>
+                    <button class="button button-primary" data-action="confirm-server-command" type="button">Confirmar</button>
+                    <button class="button button-quiet" data-action="cancel-server-command" type="button">Cancelar</button>
+                  </div>
+                </div>` : ""}
         </form>
         <div class="server-terminal-output">${serverCommandHistory.length ? serverCommandHistory.map((item) => `
           <article class="server-terminal-entry">
@@ -4376,8 +4385,8 @@ content.addEventListener("submit", (event) => {
   const input = document.querySelector("#server-command-input");
   const command = String(input?.value || "").trim();
   if (!command) return;
-  if (!window.confirm(`¿Ejecutar en Termux?\n\n${command}`)) return;
-  void runServerCommand(command);
+  serverCommandPending = command;
+  render();
 });
 
 window.setInterval(() => {
@@ -4389,6 +4398,18 @@ window.setInterval(() => {
 content.addEventListener("click", (event) => {
   const target = event.target.closest("[data-view], [data-action]");
   if (!target) return;
+  if (target.dataset.action === "confirm-server-command") {
+    const command = serverCommandPending;
+    serverCommandPending = "";
+    if (command) void runServerCommand(command);
+    render();
+    return;
+  }
+  if (target.dataset.action === "cancel-server-command") {
+    serverCommandPending = "";
+    render();
+    return;
+  }
   if (target.dataset.action === "preview-dashboard-role" && currentRole === "superadmin" && activeView === "dashboard") {
     if (!["admin", "usuario", "tecnico"].includes(target.dataset.role)) return;
     dashboardPreviewRole = target.dataset.role;
