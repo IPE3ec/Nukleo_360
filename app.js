@@ -537,6 +537,14 @@ function toggleNucleoTheme() {
   applyNucleoTheme(readNucleoTheme() === "light" ? "dark" : "light");
 }
 
+function clearExplicitSignOut() {
+  try {
+    window.localStorage.removeItem("nucleo-explicit-signout");
+  } catch {
+    // The authentication state remains valid even if storage is unavailable.
+  }
+}
+
 function hideStartupScreen(delay = 0) {
   const screen = document.querySelector("#startup-screen");
   if (!screen) return;
@@ -1227,7 +1235,16 @@ async function unregisterAlmaPushNotifications() {
 
 async function signOutCurrentUser() {
   if (!firebaseModules || !firebaseAuth) return;
-  await unregisterAlmaPushNotifications();
+  try {
+    window.localStorage.setItem("nucleo-explicit-signout", "true");
+  } catch {
+    // Firebase sign-out still must run even if storage is unavailable.
+  }
+  try {
+    await unregisterAlmaPushNotifications();
+  } catch (error) {
+    console.warn("NUKLEO 360: no se pudo retirar el registro push al salir.", error);
+  }
   await firebaseModules.signOut(firebaseAuth);
 }
 
@@ -1631,6 +1648,7 @@ async function handleAuthenticatedUser(user) {
     const result = await managementRequest("bootstrap");
     if (!currentUser || currentUser.uid !== user.uid) return;
     currentRole = result.role || currentRole;
+    clearExplicitSignOut();
     accessRequestsLoading = ["superadmin", "admin"].includes(currentRole);
     data = normalizeRemoteData(result.records);
     applyRoleNavigation();
@@ -1708,6 +1726,7 @@ async function initializeFirebaseAuth() {
     firebaseAuth = authSdk.getAuth(app);
     firebaseAuth.languageCode = "es";
     firebaseModules = authSdk;
+    await authSdk.setPersistence(firebaseAuth, authSdk.browserLocalPersistence);
     try {
       firebaseFunctionsSdk = await import("https://www.gstatic.com/firebasejs/11.10.0/firebase-functions.js");
       firebaseFunctions = firebaseFunctionsSdk.getFunctions(app, "us-central1");
