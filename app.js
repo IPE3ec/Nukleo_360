@@ -546,13 +546,12 @@ function hideStartupScreen(delay = 0) {
   }, delay + 600);
 }
 
-function showStartupScreen(delay = 1750) {
+function showStartupScreen() {
   const screen = document.querySelector("#startup-screen");
   if (!screen) return;
   assembleStartupPixels();
   screen.hidden = false;
   screen.classList.remove("is-leaving");
-  hideStartupScreen(delay);
 }
 
 function showSystemLoading(title = "Procesando...", detail = "NUKLEO 360 está sincronizando información") {
@@ -627,53 +626,55 @@ function assembleStartupPixels() {
   const field = document.querySelector("#startup-pixel-field");
   if (!field) return;
   field.innerHTML = "";
-  const size = 28;
-  const segments = [
-    [[128,29],[196,69],[196,151],[128,191],[60,151],[60,69],[128,29]],
-    [[128,70],[174,96],[174,149],[128,175],[82,149],[82,96],[128,70]],
-  ];
-  const nodes = [
-    [128,29,15,"navy"], [128,191,15,"navy"], [60,69,13,"navy"],
-    [196,69,13,"mint"], [196,151,13,"mint"], [60,151,13,"mint"],
-  ];
-  const distanceToSegment = (px, py, ax, ay, bx, by) => {
-    const dx = bx - ax;
-    const dy = by - ay;
-    const lengthSquared = dx * dx + dy * dy;
-    const t = lengthSquared ? Math.max(0, Math.min(1, ((px - ax) * dx + (py - ay) * dy) / lengthSquared)) : 0;
-    return Math.hypot(px - (ax + t * dx), py - (ay + t * dy));
-  };
   const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-  for (let row = 0; row < size; row++) {
-    for (let col = 0; col < size; col++) {
-      const x = col * 256 / (size - 1);
-      const y = row * 256 / (size - 1);
-      let active = false;
-      let mint = false;
-      for (const segment of segments) {
-        for (let i = 0; i < segment.length - 1; i++) {
-          if (distanceToSegment(x,y,...segment[i],...segment[i + 1]) < 7) active = true;
+  const size = 224;
+  const grid = 32;
+  const canvas = document.createElement("canvas");
+  canvas.width = size;
+  canvas.height = size;
+  const context = canvas.getContext("2d", { willReadFrequently: true });
+  if (!context) return;
+  const image = new Image();
+  image.onload = () => {
+    context.clearRect(0, 0, size, size);
+    context.drawImage(image, 0, 0, size, size);
+    const pixels = context.getImageData(0, 0, size, size).data;
+    for (let row = 0; row < grid; row++) {
+      for (let col = 0; col < grid; col++) {
+        const cx = Math.round((col + 0.5) * size / grid);
+        const cy = Math.round((row + 0.5) * size / grid);
+        let mintCount = 0;
+        let navyCount = 0;
+        for (let oy = -2; oy <= 2; oy++) {
+          for (let ox = -2; ox <= 2; ox++) {
+            const x = cx + ox;
+            const y = cy + oy;
+            if (x < 0 || y < 0 || x >= size || y >= size) continue;
+            const index = (y * size + x) * 4;
+            const r = pixels[index];
+            const g = pixels[index + 1];
+            const b = pixels[index + 2];
+            const alpha = pixels[index + 3];
+            if (alpha < 80) continue;
+            if (g > 160 && b > 150 && g > r + 30) mintCount++;
+            if (b > r * 1.08 && b > g * 1.05 && r < 80) navyCount++;
+          }
         }
-      }
-      for (const [cx, cy, radius, color] of nodes) {
-        if (Math.hypot(x-cx,y-cy) < radius) {
-          active = true;
-          mint = color === "mint";
-        }
-      }
-      if (!active) continue;
+        if (mintCount < 3 && navyCount < 3) continue;
       const pixel = document.createElement("span");
       const angle = Math.random() * Math.PI * 2;
-      const distance = 90 + Math.random() * 110;
-      pixel.className = mint ? "is-mint" : "";
+      const distance = 75 + Math.random() * 90;
+      pixel.className = mintCount > navyCount ? "is-mint" : "";
       pixel.style.setProperty("--tx", `${Math.cos(angle) * distance}px`);
       pixel.style.setProperty("--ty", `${Math.sin(angle) * distance}px`);
       pixel.style.setProperty("--delay", `${reduced ? 0 : (row + col) * 12 + Math.random() * 180}ms`);
-      pixel.style.left = `${col * 100 / (size - 1)}%`;
-      pixel.style.top = `${row * 100 / (size - 1)}%`;
+      pixel.style.left = `${col * 100 / (grid - 1)}%`;
+      pixel.style.top = `${row * 100 / (grid - 1)}%`;
       field.append(pixel);
+      }
     }
-  }
+  };
+  image.src = "./assets/nucleo360-logo.svg?v=2";
 }
 
 function formatAuthError(error) {
@@ -1476,7 +1477,7 @@ function showAuthGate(message, isError = false, allowSignOut = false, allowResen
   if (!card.classList.contains("is-entering")) card.classList.add("is-entering");
   const isLoading = /^(Cargando acceso|Verificando autorización)/i.test(String(message || ""));
   card.classList.toggle("is-loading", isLoading);
-  if (isLoading) showStartupScreen(1500);
+  if (isLoading) showStartupScreen();
   setAuthStatus(message, isError);
 }
 
@@ -1593,10 +1594,12 @@ async function handleAuthenticatedUser(user) {
     applyRoleNavigation();
     renderProfileHeader(null);
     showAuthGate("Ingresa con una cuenta autorizada por IPE3.");
+    hideStartupScreen(0);
     return;
   }
   if (!user.emailVerified) {
     showAuthGate("Verifica el correo de esta cuenta y luego vuelve a iniciar sesión.", true, true, true);
+    hideStartupScreen(0);
     return;
   }
 
@@ -1621,6 +1624,7 @@ async function handleAuthenticatedUser(user) {
           ? "Tu solicitud anterior fue rechazada. Puedes solicitar una nueva revisión."
           : "No se pudo determinar el estado de tu acceso. Inténtalo nuevamente.";
       showAuthGate(message, access.status !== "pending" && access.status !== "rejected", true, false, true, access.status === "rejected");
+      hideStartupScreen(0);
       return;
     }
 
@@ -1642,7 +1646,6 @@ async function handleAuthenticatedUser(user) {
     if (!currentUser || currentUser.uid !== user.uid) return;
     renderProfileHeader(user);
     playLoginSound();
-    hideStartupScreen(0);
     document.querySelector("#app-shell").hidden = false;
     document.querySelector("#auth-gate").hidden = true;
     render();
@@ -1660,8 +1663,10 @@ async function handleAuthenticatedUser(user) {
       void loadLocalProductCatalog();
       await loadCompanyCatalog();
     }
+    hideStartupScreen(0);
   } catch (error) {
     showAuthGate(error.message || "No se pudo conectar con Apps Script.", true, true);
+    hideStartupScreen(0);
   }
 }
 
@@ -1689,6 +1694,7 @@ async function initializeFirebaseAuth() {
       control.disabled = true;
     });
     setAuthStatus("Faltan datos públicos de Firebase en config.js.", true);
+    hideStartupScreen(0);
     return;
   }
 
@@ -1739,6 +1745,7 @@ async function initializeFirebaseAuth() {
     }
   } catch (error) {
     showAuthGate(`No se pudo iniciar Firebase: ${formatAuthError(error)}`, true);
+    hideStartupScreen(0);
   }
 }
 
@@ -4610,7 +4617,6 @@ animateAuthTitle();
 assembleStartupPixels();
 startAuthServiceAnimation();
 initializeFirebaseAuth();
-hideStartupScreen(1750);
 
 let deferredInstallPrompt = null;
 const installButton = document.querySelector("#pwa-install");
