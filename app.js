@@ -576,7 +576,9 @@ function hideSystemLoading() {
 }
 
 function closeMobileNavigation() {
+  if (!sidebar) return;
   sidebar.classList.remove("is-open");
+  sidebar.style.transform = "";
   const menuButton = document.querySelector("#menu-button");
   if (menuButton) menuButton.setAttribute("aria-expanded", "false");
   const backdrop = document.querySelector("#mobile-sidebar-backdrop");
@@ -4636,14 +4638,24 @@ document.addEventListener("keydown", (event) => {
   else if (!document.querySelector("#calendar-event-overlay").hidden) closeCalendarEventDialog();
 });
 document.querySelector("#menu-button").addEventListener("click", (event) => {
+  event.preventDefault();
+  event.stopPropagation();
   const isOpen = sidebar.classList.toggle("is-open");
   event.currentTarget.setAttribute("aria-expanded", String(isOpen));
   const backdrop = document.querySelector("#mobile-sidebar-backdrop");
   if (backdrop) backdrop.hidden = !isOpen;
   document.body.classList.toggle("mobile-menu-open", isOpen);
 });
-document.querySelector("#sidebar-close").addEventListener("click", closeMobileNavigation);
-document.querySelector("#mobile-sidebar-backdrop").addEventListener("click", closeMobileNavigation);
+document.querySelector("#sidebar-close").addEventListener("click", (event) => {
+  event.preventDefault();
+  event.stopPropagation();
+  closeMobileNavigation();
+});
+document.querySelector("#mobile-sidebar-backdrop").addEventListener("click", (event) => {
+  event.preventDefault();
+  event.stopPropagation();
+  closeMobileNavigation();
+});
 document.addEventListener("click", (event) => {
   if (!window.matchMedia("(max-width: 720px)").matches) return;
   if (!sidebar.classList.contains("is-open")) return;

@@ -17,7 +17,7 @@
     <link rel="icon" href="./assets/nucleo360-favicon.png?v=2" type="image/png" sizes="48x48">
     <link rel="icon" href="./assets/nucleo360-logo.svg?v=2" type="image/svg+xml">
     <link rel="apple-touch-icon" href="./assets/nucleo360-192.png?v=1">
-    <link rel="stylesheet" href="./styles.css?v=67">
+    <link rel="stylesheet" href="./styles.css?v=68">
   </head>
   <body>
     <div class="startup-screen" id="startup-screen" aria-label="Iniciando NUKLEO 360" aria-live="polite">
@@ -115,7 +115,9 @@
     <button class="mobile-sidebar-backdrop" id="mobile-sidebar-backdrop" type="button" aria-label="Cerrar menú" hidden></button>
     <div class="app-shell" id="app-shell" hidden>
       <aside class="sidebar" id="sidebar">
-        <button class="sidebar-close" id="sidebar-close" type="button" aria-label="Cerrar menú">×</button>
+        <button class="sidebar-close" id="sidebar-close" type="button" aria-label="Cerrar menú">
+          <span aria-hidden="true"></span>
+        </button>
         <a class="brand" href="https://ipe3ec.github.io/Portal_web/" aria-label="Visitar el portal web IPE3 Engineering">
           <img class="brand-mark" src="./assets/nucleo360-logo.svg?v=1" alt="">
           <span class="brand-copy"><strong>NUKLEO <span>360</span></strong><small>IPE3 Engineering</small></span>
@@ -291,6 +293,6 @@
     <div class="toast" id="toast" role="status" aria-live="polite"></div>
     <div id="quote-print-root" hidden aria-hidden="true"></div>
     <script src="./config.js?v=43"></script>
-    <script src="./app.js?v=74" defer></script>
+    <script src="./app.js?v=75" defer></script>
   </body>
 </html>
