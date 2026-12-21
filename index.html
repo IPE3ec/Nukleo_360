@@ -14,12 +14,11 @@
     <link rel="manifest" href="./manifest.webmanifest">
     <link rel="icon" href="./assets/nucleo360-favicon.png?v=1" type="image/png" sizes="48x48">
     <link rel="apple-touch-icon" href="./assets/nucleo360-192.png?v=1">
-    <link rel="stylesheet" href="./styles.css?v=52">
+    <link rel="stylesheet" href="./styles.css?v=53">
   </head>
   <body>
     <div class="startup-screen" id="startup-screen" aria-label="Iniciando NUCLEO 360" aria-live="polite">
-      <div class="startup-orbit" aria-hidden="true"><span></span></div>
-      <img class="startup-logo" src="./assets/nucleo360-192.png?v=1" alt="Logo de NUCLEO 360">
+      <div class="startup-pixel-field" id="startup-pixel-field" aria-hidden="true"></div>
       <div class="startup-name" aria-label="NUCLEO 360">
         <span>NUCLEO</span><strong>360</strong>
       </div>
@@ -30,13 +29,13 @@
     <main class="auth-gate" id="auth-gate">
       <section class="auth-card is-entering is-loading" aria-labelledby="auth-title">
         <aside class="auth-showcase" aria-label="Información de NUCLEO 360">
-          <a class="brand auth-brand" href="https://ipe3ec.github.io/engineering/" aria-label="Visitar el portal web IPE3 Engineering">
+          <a class="brand auth-brand" href="https://ipe3ec.github.io/Portal_web/" aria-label="Visitar el portal web IPE3 Engineering">
             <img class="brand-mark" src="./assets/nucleo360-logo.svg?v=1" alt="">
             <span class="brand-copy"><strong>NUCLEO <span>360</span></strong><small>IPE3 Engineering</small></span>
           </a>
           <div class="auth-showcase-copy">
             <p class="eyebrow">GESTIÓN OPERATIVA</p>
-            <h2>Todo tu equipo,<br>en un solo lugar.</h2>
+            <h2 class="auth-service-title" id="auth-service-title" aria-live="polite">Todo tu equipo,<br><span>en un solo lugar.</span></h2>
             <p>Clientes, cotizaciones, proyectos y operaciones compartidas con seguridad.</p>
           </div>
           <div class="auth-showcase-status">
@@ -79,7 +78,7 @@
           </form>
           <button class="text-button password-reset" id="reset-password" type="button" disabled>¿Olvidaste tu contraseña?</button>
           <button class="text-button signup-button" id="signup-button" type="button" disabled>¿Primera vez? Crear cuenta</button>
-          <a class="text-button public-site-link" href="https://ipe3ec.github.io/engineering/">Visitar el portal web IPE3 Engineering</a>
+          <a class="text-button public-site-link" href="https://ipe3ec.github.io/Portal_web/">Visitar el portal web IPE3 Engineering</a>
           <p class="auth-help">Nunca guardamos tu contraseña. NUCLEO 360 registra únicamente la identidad necesaria para autorizar el acceso.</p>
           <button class="text-button auth-sign-out" id="resend-verification" type="button" hidden>Reenviar correo de verificación</button>
           <button class="button button-quiet auth-access-action" id="check-access" type="button" hidden>Revisar mi solicitud</button>
@@ -90,7 +89,10 @@
             <button class="theme-toggle" id="auth-theme-toggle" type="button" aria-pressed="false" title="Cambiar a modo claro">
               <span aria-hidden="true">☀</span><strong>Claro</strong>
             </button>
-            <button class="text-button pwa-install" id="pwa-install" type="button">Instalar NUCLEO 360</button>
+            <button class="pwa-install" id="pwa-install" type="button">
+              <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 3v12m0 0 5-5m-5 5-5-5M5 20h14" /></svg>
+              <span>Instalar NUCLEO 360</span>
+            </button>
             <p class="pwa-install-status" id="pwa-install-status" role="status" aria-live="polite">
               Disponible como aplicación en Android y iPhone.
             </p>
@@ -101,7 +103,7 @@
 
     <div class="app-shell" id="app-shell" hidden>
       <aside class="sidebar" id="sidebar">
-        <a class="brand" href="https://ipe3ec.github.io/engineering/" aria-label="Visitar el portal web IPE3 Engineering">
+        <a class="brand" href="https://ipe3ec.github.io/Portal_web/" aria-label="Visitar el portal web IPE3 Engineering">
           <img class="brand-mark" src="./assets/nucleo360-logo.svg?v=1" alt="">
           <span class="brand-copy"><strong>NUCLEO <span>360</span></strong><small>IPE3 Engineering</small></span>
         </a>
@@ -276,6 +278,6 @@
     <div class="toast" id="toast" role="status" aria-live="polite"></div>
     <div id="quote-print-root" hidden aria-hidden="true"></div>
     <script src="./config.js?v=43"></script>
-    <script src="./app.js?v=59" defer></script>
+    <script src="./app.js?v=60" defer></script>
   </body>
 </html>

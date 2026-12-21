@@ -1,11 +1,11 @@
-const CACHE_NAME = "ipe3-alma-shell-v72";
+const CACHE_NAME = "ipe3-alma-shell-v73";
 const LEGACY_CACHE_NAME = "ipe3-v3.0.0";
 const APP_SHELL = [
   "./",
   "./index.html",
   "./login.html",
-  "./styles.css?v=52",
-  "./app.js?v=59",
+  "./styles.css?v=53",
+  "./app.js?v=60",
   "./assets/nucleo360-192.png?v=1",
   "./assets/nucleo360-512.png?v=1",
   "./assets/nucleo360-favicon.png?v=1",

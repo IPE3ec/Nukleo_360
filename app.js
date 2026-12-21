@@ -580,6 +580,80 @@ function animateAuthTitle() {
   }).join("")}</span>`;
 }
 
+function startAuthServiceAnimation() {
+  const title = document.querySelector("#auth-service-title");
+  if (!title || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  const services = [
+    ["Todo tu equipo,", "en un solo lugar."],
+    ["Proyectos,", "planificados con precisión."],
+    ["Clientes,", "seguimiento en tiempo real."],
+    ["Cotizaciones,", "listas para decidir."],
+    ["Seguridad,", "monitoreada desde una sola plataforma."],
+  ];
+  let index = 0;
+  window.setInterval(() => {
+    index = (index + 1) % services.length;
+    title.classList.add("is-changing");
+    window.setTimeout(() => {
+      title.innerHTML = `${services[index][0]}<br><span>${services[index][1]}</span>`;
+      title.classList.remove("is-changing");
+    }, 280);
+  }, 3200);
+}
+
+function assembleStartupPixels() {
+  const field = document.querySelector("#startup-pixel-field");
+  if (!field) return;
+  field.innerHTML = "";
+  const size = 28;
+  const segments = [
+    [[128,29],[196,69],[196,151],[128,191],[60,151],[60,69],[128,29]],
+    [[128,70],[174,96],[174,149],[128,175],[82,149],[82,96],[128,70]],
+  ];
+  const nodes = [
+    [128,29,15,"navy"], [128,191,15,"navy"], [60,69,13,"navy"],
+    [196,69,13,"mint"], [196,151,13,"mint"], [60,151,13,"mint"],
+  ];
+  const distanceToSegment = (px, py, ax, ay, bx, by) => {
+    const dx = bx - ax;
+    const dy = by - ay;
+    const lengthSquared = dx * dx + dy * dy;
+    const t = lengthSquared ? Math.max(0, Math.min(1, ((px - ax) * dx + (py - ay) * dy) / lengthSquared)) : 0;
+    return Math.hypot(px - (ax + t * dx), py - (ay + t * dy));
+  };
+  const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  for (let row = 0; row < size; row++) {
+    for (let col = 0; col < size; col++) {
+      const x = col * 256 / (size - 1);
+      const y = row * 256 / (size - 1);
+      let active = false;
+      let mint = false;
+      for (const segment of segments) {
+        for (let i = 0; i < segment.length - 1; i++) {
+          if (distanceToSegment(x,y,...segment[i],...segment[i + 1]) < 7) active = true;
+        }
+      }
+      for (const [cx, cy, radius, color] of nodes) {
+        if (Math.hypot(x-cx,y-cy) < radius) {
+          active = true;
+          mint = color === "mint";
+        }
+      }
+      if (!active) continue;
+      const pixel = document.createElement("span");
+      const angle = Math.random() * Math.PI * 2;
+      const distance = 90 + Math.random() * 110;
+      pixel.className = mint ? "is-mint" : "";
+      pixel.style.setProperty("--tx", `${Math.cos(angle) * distance}px`);
+      pixel.style.setProperty("--ty", `${Math.sin(angle) * distance}px`);
+      pixel.style.setProperty("--delay", `${reduced ? 0 : (row + col) * 12 + Math.random() * 180}ms`);
+      pixel.style.left = `${col * 100 / (size - 1)}%`;
+      pixel.style.top = `${row * 100 / (size - 1)}%`;
+      field.append(pixel);
+    }
+  }
+}
+
 function formatAuthError(error) {
   const messages = {
     "auth/account-exists-with-different-credential": "Ya existe una cuenta con ese correo. Prueba el método con el que la registraste originalmente.",
@@ -2046,7 +2120,7 @@ function renderClientDashboard() {
       <div class="activity-list">
         ${recentQuotes.length ? recentQuotes.map((quote) => `<div class="activity-row client-quote-row"><span class="activity-main"><strong>${escapeHtml(quote.service || "Solicitud de cotización")}</strong><small>${escapeHtml(quote.code || "Sin código")} · ${escapeHtml(quote.client || "Cliente")}</small></span><span class="activity-meta"><span class="status-badge" data-status="${escapeHtml(quote.status)}">${escapeHtml(quote.status || "Nueva")}</span><small>${escapeHtml(dateLabel(quote.date))}</small></span></div>`).join("") : '<div class="empty-state"><strong>Aún no tienes solicitudes</strong>Usa “Solicitar cotización” para comenzar. Tus solicitudes se vinculan al correo de esta cuenta.</div>'}
       </div>
-      <p class="portal-contact-note">¿Necesitas ayuda? <a href="https://wa.me/593984016027" target="_blank" rel="noopener noreferrer">Contacta a IPE3 por WhatsApp</a> o visita <a href="https://ipe3ec.github.io/engineering/" target="_blank" rel="noopener noreferrer">nuestro sitio web</a>.</p>
+      <p class="portal-contact-note">¿Necesitas ayuda? <a href="https://wa.me/593984016027" target="_blank" rel="noopener noreferrer">Contacta a IPE3 por WhatsApp</a> o visita <a href="https://ipe3ec.github.io/Portal_web/" target="_blank" rel="noopener noreferrer">nuestro sitio web</a>.</p>
     </section>`;
 }
 
@@ -4502,6 +4576,8 @@ document.addEventListener("keydown", unlockSavedNotificationSound);
 applyNucleoTheme(readNucleoTheme());
 document.querySelectorAll(".theme-toggle").forEach((button) => button.addEventListener("click", toggleNucleoTheme));
 animateAuthTitle();
+assembleStartupPixels();
+startAuthServiceAnimation();
 initializeFirebaseAuth();
 hideStartupScreen(1750);
 
@@ -4518,7 +4594,7 @@ if (isInstalled) {
 window.addEventListener("beforeinstallprompt", (event) => {
   event.preventDefault();
   deferredInstallPrompt = event;
-  installButton.textContent = "Instalar NUCLEO 360";
+  installButton.innerHTML = '<svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 3v12m0 0 5-5m-5 5-5-5M5 20h14" /></svg><span>Instalar NUCLEO 360</span>';
   installStatus.textContent = "Instálala para abrirla desde la pantalla de inicio, como una aplicación.";
 });
 
