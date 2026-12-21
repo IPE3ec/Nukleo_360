@@ -103,6 +103,7 @@ class SecurityCorrectionsTests(unittest.TestCase):
         self.assertEqual(styles.count("width: min(248px, 58vw)"), 2)
         self.assertNotIn("width: min(248px, 72vw)", styles)
         self.assertNotIn("backdrop-filter: blur(2px)", mobile)
+        self.assertIn("animation: none !important", styles)
 
     def test_server_control_uses_authenticated_workers_url(self):
         app = (ROOT / "app.js").read_text(encoding="utf-8")
@@ -117,6 +118,11 @@ class SecurityCorrectionsTests(unittest.TestCase):
         self.assertIn("Authorization: `Bearer ${await currentUser.getIdToken()}`", app)
         self.assertIn("jwtVerify(token, FIREBASE_JWKS", worker)
         self.assertIn("env.NUCLEO_REALME.fetch", worker)
+
+    def test_logo_svg_embeds_the_current_nucleo_image(self):
+        logo = (ROOT / "assets" / "nucleo360-logo.svg").read_text(encoding="utf-8")
+        self.assertIn("data:image/jpeg;base64,", logo)
+        self.assertNotIn('<circle cx="128"', logo)
 
     def test_superadmin_can_log_in_without_a_separate_admin_list(self):
         code = (ROOT / "google-apps-script" / "Code.gs").read_text(encoding="utf-8")
