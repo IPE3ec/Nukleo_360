@@ -508,6 +508,66 @@ function setAuthStatus(message, isError = false) {
   status.classList.toggle("is-error", isError);
 }
 
+function readNucleoTheme() {
+  try {
+    return window.localStorage.getItem("nucleo-pwa-theme") === "light" ? "light" : "dark";
+  } catch {
+    return "dark";
+  }
+}
+
+function applyNucleoTheme(theme) {
+  const light = theme === "light";
+  document.body.dataset.nucleoTheme = light ? "light" : "dark";
+  document.querySelectorAll(".theme-toggle").forEach((button) => {
+    button.setAttribute("aria-pressed", String(light));
+    button.setAttribute("title", light ? "Cambiar a modo oscuro" : "Cambiar a modo claro");
+    button.innerHTML = light
+      ? '<span aria-hidden="true">◐</span><strong>Oscuro</strong>'
+      : '<span aria-hidden="true">☀</span><strong>Claro</strong>';
+  });
+  try {
+    window.localStorage.setItem("nucleo-pwa-theme", light ? "light" : "dark");
+  } catch {
+    // The selected theme remains active for this page even if storage is unavailable.
+  }
+}
+
+function toggleNucleoTheme() {
+  applyNucleoTheme(readNucleoTheme() === "light" ? "dark" : "light");
+}
+
+function hideStartupScreen(delay = 0) {
+  const screen = document.querySelector("#startup-screen");
+  if (!screen) return;
+  window.setTimeout(() => screen.classList.add("is-leaving"), delay);
+  window.setTimeout(() => {
+    screen.hidden = true;
+  }, delay + 600);
+}
+
+function playLoginSound() {
+  const context = getNotificationAudioContext();
+  if (!context) return;
+  context.resume().then(() => {
+    if (context.state !== "running") return;
+    const start = context.currentTime;
+    const gain = context.createGain();
+    gain.gain.setValueAtTime(0.0001, start);
+    gain.gain.exponentialRampToValueAtTime(0.12, start + 0.02);
+    gain.gain.exponentialRampToValueAtTime(0.0001, start + 0.58);
+    [659.25, 830.61].forEach((frequency, index) => {
+      const oscillator = context.createOscillator();
+      oscillator.type = "sine";
+      oscillator.frequency.setValueAtTime(frequency, start + index * 0.10);
+      oscillator.connect(gain);
+      oscillator.start(start + index * 0.10);
+      oscillator.stop(start + 0.62);
+    });
+    gain.connect(context.destination);
+  }).catch(() => {});
+}
+
 function animateAuthTitle() {
   const title = document.querySelector("#auth-title");
   if (!title) return;
@@ -1484,6 +1544,8 @@ async function handleAuthenticatedUser(user) {
     }
     if (!currentUser || currentUser.uid !== user.uid) return;
     renderProfileHeader(user);
+    playLoginSound();
+    hideStartupScreen(0);
     document.querySelector("#app-shell").hidden = false;
     document.querySelector("#auth-gate").hidden = true;
     render();
@@ -4437,8 +4499,11 @@ document.querySelector("#menu-button").addEventListener("click", (event) => {
 notificationSoundEnabled = readNotificationSoundPreference();
 document.addEventListener("pointerdown", unlockSavedNotificationSound);
 document.addEventListener("keydown", unlockSavedNotificationSound);
+applyNucleoTheme(readNucleoTheme());
+document.querySelectorAll(".theme-toggle").forEach((button) => button.addEventListener("click", toggleNucleoTheme));
 animateAuthTitle();
 initializeFirebaseAuth();
+hideStartupScreen(1750);
 
 let deferredInstallPrompt = null;
 const installButton = document.querySelector("#pwa-install");
