@@ -94,6 +94,20 @@ class SecurityCorrectionsTests(unittest.TestCase):
         self.assertIn('data-action="cancel-server-command"', app)
         self.assertNotIn('window.confirm(`¿Ejecutar en Termux?', app)
 
+    def test_server_control_uses_authenticated_workers_url(self):
+        app = (ROOT / "app.js").read_text(encoding="utf-8")
+        config = (ROOT / "config.js").read_text(encoding="utf-8")
+        worker = (ROOT / "workers" / "nukleo-realme" / "src" / "index.js").read_text(
+            encoding="utf-8"
+        )
+        self.assertIn(
+            'serverControlUrl: "https://nukleo-realme.ipe3ecuador.workers.dev"',
+            config,
+        )
+        self.assertIn("Authorization: `Bearer ${await currentUser.getIdToken()}`", app)
+        self.assertIn("jwtVerify(token, FIREBASE_JWKS", worker)
+        self.assertIn("env.NUCLEO_REALME.fetch", worker)
+
     def test_superadmin_can_log_in_without_a_separate_admin_list(self):
         code = (ROOT / "google-apps-script" / "Code.gs").read_text(encoding="utf-8")
         self.assertIn(

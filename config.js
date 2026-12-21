@@ -1,5 +1,5 @@
 window.ALMA_CONFIG = {
-  serverControlUrl: "https://abu-taken-trucks-cultures.trycloudflare.com",
+  serverControlUrl: "https://nukleo-realme.ipe3ecuador.workers.dev",
   nukleoApiUrl: "",
   apiUrl: "https://script.google.com/macros/s/AKfycbzeuvqcbPkwlYrZqYB25YjPwtV90UAg-06eekAFOJb6lHOzPRnWBrLVWAPaJXleM5hUYw/exec",
   firebase: {

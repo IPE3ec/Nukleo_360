@@ -3929,7 +3929,10 @@ async function loadServerStatus() {
   try {
     const response = await fetch(`${serverControlBaseUrl()}/api/server/status`, {
       cache: "no-store",
-      headers: { Accept: "application/json" },
+      headers: {
+        Accept: "application/json",
+        Authorization: `Bearer ${await currentUser.getIdToken()}`,
+      },
     });
     const result = await response.json();
     if (!response.ok) throw new Error(result.error || "No se pudo consultar el servidor.");
@@ -3948,7 +3951,11 @@ async function runServerAction(action, confirmation = "") {
   try {
     const response = await fetch(`${serverControlBaseUrl()}/api/server/action`, {
       method: "POST",
-      headers: { "Content-Type": "application/json", Accept: "application/json" },
+      headers: {
+        "Content-Type": "application/json",
+        Accept: "application/json",
+        Authorization: `Bearer ${await currentUser.getIdToken()}`,
+      },
       body: JSON.stringify({ action, confirm: confirmation }),
     });
     const result = await response.json();
@@ -3970,7 +3977,11 @@ async function runServerCommand(command) {
   try {
     const response = await fetch(`${serverControlBaseUrl()}/api/server/command`, {
       method: "POST",
-      headers: { "Content-Type": "application/json", Accept: "application/json" },
+      headers: {
+        "Content-Type": "application/json",
+        Accept: "application/json",
+        Authorization: `Bearer ${await currentUser.getIdToken()}`,
+      },
       body: JSON.stringify({ command: text, confirm: "EJECUTAR" }),
     });
     const result = await response.json();

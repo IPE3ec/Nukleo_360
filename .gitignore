@@ -4,6 +4,7 @@ __pycache__/
 *.py[cod]
 /data/tecnoglobal-products.json
 /functions/node_modules/
+node_modules/
 .firebase/
 firebase-debug.log
 firebase-debug.*.log
