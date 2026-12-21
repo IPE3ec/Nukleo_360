@@ -6,6 +6,8 @@ Portal progresivo (PWA) de IPE3 Engineering para Windows y Android, con paneles 
 
 El archivo `render.yaml` configura NUKLEO 360 como **Render Static Site** con el nombre sugerido `corp360-admin-licencias`. Al crear el Blueprint desde este repositorio y la rama `main`, Render publica el frontend en una URL HTTPS `onrender.com`; el nombre exacto depende de su disponibilidad. Los Static Sites gratuitos no se duermen, así que no tienen el arranque en frío de los Web Services. Render solo aloja archivos estáticos: las operaciones de gestión y las licencias siguen pasando por Apps Script y Firestore.
 
+El control remoto del Realme usa `https://nukleo-realme.ipe3ecuador.workers.dev`, una URL gratuita y estable de Cloudflare Workers. El Worker usa una unión VPC con el túnel nombrado `ipe3-realme-server` y reenvía las solicitudes al servidor local `127.0.0.1:8765`. Solo acepta el origen HTTPS de NUKLEO 360 y exige un token ID de Firebase del usuario autorizado; no uses la URL rápida `*.trycloudflare.com` como configuración permanente. El código del Worker está en `workers/nukleo-realme`.
+
 Después de crear el sitio, agrega su dominio real a Firebase Authentication → **Authorized domains**. El puente `google-apps-script/ApiBridge.html` permite `https://corp360-admin-licencias.onrender.com`; si Render asigna otro hostname, actualiza esa lista de orígenes antes de publicar Apps Script. También agrega el dominio de Control Óptico a Firebase Authentication.
 
 Las funciones que dependen de `server.py` y de archivos locales de esta computadora (documentos, proformas y catálogo OCR local) no se trasladan al Static Site. No publiques esos archivos ni expongas el servidor local para habilitarlas.
