@@ -347,7 +347,7 @@ let almaApiBridgeReady = null;
 let almaApiBridgeReadyResolve = null;
 let almaApiBridgeReadyReject = null;
 const pendingAlmaApiRequests = new Map();
-const NUKLEO_SERVER_ACTIONS = new Set([
+const NUCLEO_SERVER_ACTIONS = new Set([
   "accessStatus",
   "requestAccess",
   "bootstrap",
@@ -877,7 +877,7 @@ async function callAlmaApi(type, action, values) {
 
 async function managementRequest(action, values = {}) {
   if (!currentUser) throw new Error("Inicia sesión para continuar.");
-  if (window.ALMA_CONFIG.nukleoApiUrl && NUKLEO_SERVER_ACTIONS.has(action)) {
+  if (window.ALMA_CONFIG.nukleoApiUrl && NUCLEO_SERVER_ACTIONS.has(action)) {
     const apiRoot = new URL(window.ALMA_CONFIG.nukleoApiUrl, window.location.origin);
     if (apiRoot.protocol !== "https:") {
       throw new Error("La API de NUCLEO 360 debe usar HTTPS.");

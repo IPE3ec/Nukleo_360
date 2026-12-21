@@ -159,7 +159,7 @@ exports.deleteAlmaFirebaseUser = onCall({ region: "us-central1" }, async (reques
   } catch (error) {
     throw new HttpsError(
       "failed-precondition",
-      "El acceso de NUKLEO360 fue revocado, pero no se pudieron retirar los tokens push. Reintenta la eliminación."
+      "El acceso de NUCLEO 360 fue revocado, pero no se pudieron retirar los tokens push. Reintenta la eliminación."
     );
   }
   try {
@@ -168,7 +168,7 @@ exports.deleteAlmaFirebaseUser = onCall({ region: "us-central1" }, async (reques
     if (error.code !== "auth/user-not-found") {
       throw new HttpsError(
         "failed-precondition",
-        "El acceso de NUKLEO360 fue revocado, pero Firebase no pudo borrar la cuenta. Reintenta la eliminación."
+        "El acceso de NUCLEO 360 fue revocado, pero Firebase no pudo borrar la cuenta. Reintenta la eliminación."
       );
     }
   }
@@ -212,8 +212,8 @@ async function deliverPush(requestBody) {
 
   const requestedView = String(requestBody.view || "");
   const view = allowedViews.has(requestedView) ? requestedView : "dashboard";
-  const notificationTitle = String(requestBody.title || "Actualización de NUKLEO360").slice(0, 120);
-  const notificationBody = String(requestBody.message || "Tienes una actualización en NUKLEO360.").slice(0, 500);
+  const notificationTitle = String(requestBody.title || "Actualización de NUCLEO 360").slice(0, 120);
+  const notificationBody = String(requestBody.message || "Tienes una actualización en NUCLEO 360.").slice(0, 500);
   const link = new URL(appUrl);
   link.searchParams.set("almaView", view);
   const data = {
