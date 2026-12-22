@@ -11,22 +11,36 @@
     <link rel="preconnect" href="https://www.gstatic.com" crossorigin>
     <link rel="preconnect" href="https://identitytoolkit.googleapis.com" crossorigin>
     <link rel="preconnect" href="https://script.google.com" crossorigin>
-    <link rel="manifest" href="./manifest.webmanifest">
-    <link rel="icon" href="./favicon.ico?v=2" sizes="any">
-    <link rel="shortcut icon" href="./favicon.ico?v=2">
-    <link rel="icon" href="./assets/nucleo360-favicon.png?v=2" type="image/png" sizes="48x48">
-    <link rel="icon" href="./assets/nucleo360-logo.svg?v=2" type="image/svg+xml">
-    <link rel="apple-touch-icon" href="./assets/nucleo360-192.png?v=1">
-    <link rel="stylesheet" href="./styles.css?v=69">
+    <link rel="manifest" href="./manifest.webmanifest?v=2">
+    <link rel="icon" href="./favicon.ico?v=11" sizes="any">
+    <link rel="shortcut icon" href="./favicon.ico?v=11">
+    <link rel="icon" href="./assets/nucleo360-favicon.png?v=11" type="image/png" sizes="48x48">
+    <link rel="icon" href="./assets/nucleo360-logo.svg?v=12" type="image/svg+xml">
+    <link rel="apple-touch-icon" href="./assets/nucleo360-192.png?v=10">
+    <link rel="stylesheet" href="./styles.css?v=80">
   </head>
   <body>
-    <div class="startup-screen" id="startup-screen" aria-label="Iniciando NUKLEO 360" aria-live="polite">
-      <div class="startup-pixel-field" id="startup-pixel-field" aria-hidden="true"></div>
+    <div class="startup-screen is-animating" id="startup-screen" aria-label="Iniciando NUKLEO 360" aria-live="polite">
+      <svg class="startup-mark" viewBox="0 0 256 256" aria-hidden="true">
+        <g class="assembly-pixels" id="startup-assembly-pixels"></g>
+        <g class="nucleus-effect" id="startup-nucleus-effect">
+          <polygon class="nucleus-core" points="138,128 133,136.66 123,136.66 118,128 123,119.34 133,119.34"></polygon>
+          <polygon class="nucleus-spark" style="--burst-x:0px;--burst-y:-6px;--spark-delay:0ms" points="132.5,112 130.25,115.9 125.75,115.9 123.5,112 125.75,108.1 130.25,108.1"></polygon>
+          <polygon class="nucleus-spark" style="--burst-x:5px;--burst-y:-3px;--spark-delay:70ms" points="146.5,120 144.25,123.9 139.75,123.9 137.5,120 139.75,116.1 144.25,116.1"></polygon>
+          <polygon class="nucleus-spark" style="--burst-x:5px;--burst-y:3px;--spark-delay:140ms" points="146.5,136 144.25,139.9 139.75,139.9 137.5,136 139.75,132.1 144.25,132.1"></polygon>
+          <polygon class="nucleus-spark" style="--burst-x:0px;--burst-y:6px;--spark-delay:210ms" points="132.5,144 130.25,147.9 125.75,147.9 123.5,144 125.75,140.1 130.25,140.1"></polygon>
+          <polygon class="nucleus-spark" style="--burst-x:-5px;--burst-y:3px;--spark-delay:280ms" points="118.5,136 116.25,139.9 111.75,139.9 109.5,136 111.75,132.1 116.25,132.1"></polygon>
+          <polygon class="nucleus-spark" style="--burst-x:-5px;--burst-y:-3px;--spark-delay:350ms" points="118.5,120 116.25,123.9 111.75,123.9 109.5,120 111.75,116.1 116.25,116.1"></polygon>
+        </g>
+      </svg>
       <div class="startup-name" aria-label="NUKLEO 360">
-        <span>NUKLEO</span><strong>360</strong>
+        <span class="startup-letters" aria-hidden="true">
+          <span class="startup-letter">N</span><span class="startup-letter">U</span><span class="startup-letter">K</span>
+          <span class="startup-letter">L</span><span class="startup-letter">E</span><span class="startup-letter">O</span>
+        </span>
+        <svg class="startup-digits" id="startup-pixel-digits" viewBox="0 0 98 43" aria-hidden="true"></svg>
       </div>
-      <p>INICIANDO</p>
-      <div class="startup-progress"><span></span></div>
+      <p class="startup-tagline" id="startup-tagline">IPE3 ENGINEERING</p>
     </div>
 
     <div class="system-loading" id="system-loading" hidden aria-live="polite" aria-label="Procesando">
@@ -41,8 +55,14 @@
       <section class="auth-card is-entering is-loading" aria-labelledby="auth-title">
         <aside class="auth-showcase" aria-label="Información de NUKLEO 360">
           <a class="brand auth-brand" href="https://ipe3ec.github.io/Portal_web/" aria-label="Visitar el portal web IPE3 Engineering">
-            <img class="brand-mark" src="./assets/nucleo360-logo.svg?v=1" alt="">
-            <span class="brand-copy"><strong>NUKLEO <span>360</span></strong><small>IPE3 Engineering</small></span>
+            <img class="brand-mark" src="./assets/nucleo360-logo.svg?v=12" alt="">
+            <span class="brand-copy">
+              <strong class="brand-wordmark" aria-label="NUKLEO 360">
+                <span class="brand-wordmark-name">NUKLEO</span>
+                <span class="brand-wordmark-number" aria-hidden="true">360</span>
+              </strong>
+              <small>IPE3 Engineering</small>
+            </span>
           </a>
           <div class="auth-showcase-copy">
             <p class="eyebrow">GESTIÓN OPERATIVA</p>
@@ -119,8 +139,14 @@
           <span aria-hidden="true">×</span>
         </button>
         <a class="brand" href="https://ipe3ec.github.io/Portal_web/" aria-label="Visitar el portal web IPE3 Engineering">
-          <img class="brand-mark" src="./assets/nucleo360-logo.svg?v=1" alt="">
-          <span class="brand-copy"><strong>NUKLEO <span>360</span></strong><small>IPE3 Engineering</small></span>
+          <img class="brand-mark" src="./assets/nucleo360-logo.svg?v=12" alt="">
+          <span class="brand-copy">
+            <strong class="brand-wordmark" aria-label="NUKLEO 360">
+              <span class="brand-wordmark-name">NUKLEO</span>
+              <span class="brand-wordmark-number" aria-hidden="true">360</span>
+            </strong>
+            <small>IPE3 Engineering</small>
+          </span>
         </a>
 
         <p class="nav-label" id="nav-role-label">GESTIÓN</p>
@@ -294,6 +320,6 @@
     <div class="toast" id="toast" role="status" aria-live="polite"></div>
     <div id="quote-print-root" hidden aria-hidden="true"></div>
     <script src="./config.js?v=43"></script>
-    <script src="./app.js?v=76" defer></script>
+    <script src="./app.js?v=85" defer></script>
   </body>
 </html>

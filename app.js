@@ -556,10 +556,15 @@ function clearExplicitSignOut() {
 function hideStartupScreen(delay = 0) {
   const screen = document.querySelector("#startup-screen");
   if (!screen) return;
-  window.setTimeout(() => screen.classList.add("is-leaving"), delay);
+  const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const startedAt = Number(screen.dataset.sequenceStartedAt);
+  const elapsed = Number.isFinite(startedAt) ? window.performance.now() - startedAt : 0;
+  const sequenceDelay = reducedMotion ? 0 : Math.max(0, 4500 - elapsed);
+  const hideDelay = Math.max(delay, sequenceDelay);
+  window.setTimeout(() => screen.classList.add("is-leaving"), hideDelay);
   window.setTimeout(() => {
     screen.hidden = true;
-  }, delay + 600);
+  }, hideDelay + 600);
 }
 
 function showStartupScreen() {
@@ -568,6 +573,114 @@ function showStartupScreen() {
   assembleStartupPixels();
   screen.hidden = false;
   screen.classList.remove("is-leaving");
+  screen.classList.remove("is-animating");
+  window.requestAnimationFrame(() => screen.classList.add("is-animating"));
+}
+
+function assembleStartupPixels() {
+  const field = document.querySelector("#startup-assembly-pixels");
+  if (!field) return;
+  field.replaceChildren();
+
+  const screen = document.querySelector("#startup-screen");
+  if (screen) screen.dataset.sequenceStartedAt = String(window.performance.now());
+  const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const logoStartDelay = 920;
+  const letterDelay = reducedMotion ? 0 : 110;
+  document.querySelectorAll("#startup-screen .startup-letter").forEach((letter, index) => {
+    letter.style.setProperty("--letter-delay", `${index * letterDelay}ms`);
+  });
+
+  const directions = [[0, -1], [1, -1], [1, 0], [0, 1], [-1, 1], [-1, 0]];
+  const pixelRadius = 10.4;
+  const usedPositions = new Set();
+  let order = 0;
+
+  const axialToPoint = (q, r) => [
+    128 + pixelRadius * 1.5 * q,
+    128 + pixelRadius * Math.sqrt(3) * (r + q / 2),
+  ];
+  const addHexPixel = (q, r, type, size) => {
+    const positionKey = `${q.toFixed(2)},${r.toFixed(2)}`;
+    if (usedPositions.has(positionKey)) return;
+    usedPositions.add(positionKey);
+
+    const [x, y] = axialToPoint(q, r);
+    const points = Array.from({ length: 6 }, (_, index) => {
+      const angle = (index * 60 * Math.PI) / 180;
+      return `${(x + size * Math.cos(angle)).toFixed(2)},${(y + size * Math.sin(angle)).toFixed(2)}`;
+    }).join(" ");
+    const pixel = document.createElementNS("http://www.w3.org/2000/svg", "polygon");
+    pixel.setAttribute("class", `assembly-pixel ${type}`);
+    pixel.setAttribute("points", points);
+
+    pixel.style.setProperty("--pixel-from-x", `${(x - 128) * 0.035}px`);
+    pixel.style.setProperty("--pixel-from-y", `${(y - 128) * 0.035}px`);
+    pixel.style.setProperty("--pixel-delay", `${reducedMotion ? 0 : logoStartDelay + order * 3}ms`);
+    field.append(pixel);
+    order++;
+  };
+
+  const ringCells = (radius) => {
+    const cells = [];
+    for (let q = -radius; q <= radius; q++) {
+      for (let r = -radius; r <= radius; r++) {
+        if (Math.max(Math.abs(q), Math.abs(r), Math.abs(q + r)) === radius) cells.push([q, r]);
+      }
+    }
+    cells.sort(([q1, r1], [q2, r2]) => {
+      const [x1, y1] = axialToPoint(q1, r1);
+      const [x2, y2] = axialToPoint(q2, r2);
+      return Math.atan2(y1 - 128, x1 - 128) - Math.atan2(y2 - 128, x2 - 128);
+    });
+    return cells;
+  };
+  for (const [q, r] of ringCells(4)) addHexPixel(q, r, "pixel-ring-outer", 9.1);
+  for (const [q, r] of ringCells(2)) addHexPixel(q, r, "pixel-ring-inner", 9.1);
+  directions.forEach(([q, r], index) => {
+    addHexPixel(q * 3, r * 3, "pixel-spoke-inner", 5.5);
+    addHexPixel(q * 5, r * 5, "pixel-spoke-outer", 7.1);
+    addHexPixel(q * 6, r * 6, index === 0 || index === 3 ? "pixel-node-navy" : "pixel-node-teal", 9.8);
+  });
+  const logoPixelCount = order;
+  const nucleusEffect = document.querySelector("#startup-nucleus-effect");
+  if (nucleusEffect) {
+    nucleusEffect.style.setProperty("--nucleus-start-delay", `${reducedMotion ? 0 : logoStartDelay + logoPixelCount * 3}ms`);
+  }
+
+  const digitPatterns = [
+    ["01110", "00010", "00010", "01110", "00010", "00010", "01110"],
+    ["01110", "10000", "10000", "11110", "10001", "10001", "01110"],
+    ["01110", "10001", "10001", "10001", "10001", "10001", "01110"],
+  ];
+  const digitSvg = document.querySelector("#startup-pixel-digits");
+  digitSvg.replaceChildren();
+  const digitStartDelay = logoStartDelay + logoPixelCount * 3 + 650;
+  digitPatterns.forEach((pattern, digitIndex) => {
+    let pixelOrder = 0;
+    pattern.forEach((row, rowIndex) => {
+      [...row].forEach((enabled, columnIndex) => {
+        if (enabled !== "1") return;
+        const pixel = document.createElementNS("http://www.w3.org/2000/svg", "polygon");
+        pixel.setAttribute("class", "startup-digit-pixel");
+        const centerX = digitIndex * 34 + columnIndex * 6 + 3;
+        const centerY = rowIndex * 6 + 3;
+        const points = Array.from({ length: 6 }, (_, index) => {
+          const angle = (index * 60 * Math.PI) / 180;
+          return `${(centerX + 2.8 * Math.cos(angle)).toFixed(2)},${(centerY + 2.8 * Math.sin(angle)).toFixed(2)}`;
+        }).join(" ");
+        pixel.setAttribute("points", points);
+        pixel.style.setProperty("--pixel-from-x", `${(columnIndex - 2) * 5}px`);
+        pixel.style.setProperty("--pixel-from-y", "-48px");
+        pixel.style.setProperty("--digit-delay", `${reducedMotion ? 0 : digitStartDelay + digitIndex * 230 + pixelOrder * 10}ms`);
+        digitSvg.append(pixel);
+        pixelOrder++;
+      });
+    });
+  });
+  const largestDigit = Math.max(...digitPatterns.map((pattern) => pattern.join("").replaceAll("0", "").length));
+  const taglineDelay = reducedMotion ? 0 : digitStartDelay + 2 * 230 + (largestDigit - 1) * 10 + 500;
+  document.querySelector("#startup-tagline").style.setProperty("--tagline-delay", `${taglineDelay}ms`);
 }
 
 function showSystemLoading(title = "Procesando...", detail = "NUKLEO 360 está sincronizando información") {
@@ -672,61 +785,6 @@ function startAuthServiceAnimation() {
       title.classList.remove("is-changing");
     }, 280);
   }, 3200);
-}
-
-function assembleStartupPixels() {
-  const field = document.querySelector("#startup-pixel-field");
-  if (!field) return;
-  field.innerHTML = "";
-  const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-  const size = 224;
-  const grid = 32;
-  const canvas = document.createElement("canvas");
-  canvas.width = size;
-  canvas.height = size;
-  const context = canvas.getContext("2d", { willReadFrequently: true });
-  if (!context) return;
-  const image = new Image();
-  image.onload = () => {
-    context.clearRect(0, 0, size, size);
-    context.drawImage(image, 0, 0, size, size);
-    const pixels = context.getImageData(0, 0, size, size).data;
-    for (let row = 0; row < grid; row++) {
-      for (let col = 0; col < grid; col++) {
-        const cx = Math.round((col + 0.5) * size / grid);
-        const cy = Math.round((row + 0.5) * size / grid);
-        let mintCount = 0;
-        let navyCount = 0;
-        for (let oy = -2; oy <= 2; oy++) {
-          for (let ox = -2; ox <= 2; ox++) {
-            const x = cx + ox;
-            const y = cy + oy;
-            if (x < 0 || y < 0 || x >= size || y >= size) continue;
-            const index = (y * size + x) * 4;
-            const r = pixels[index];
-            const g = pixels[index + 1];
-            const b = pixels[index + 2];
-            const alpha = pixels[index + 3];
-            if (alpha < 80) continue;
-            if (g > 160 && b > 150 && g > r + 30) mintCount++;
-            if (b > r * 1.08 && b > g * 1.05 && r < 80) navyCount++;
-          }
-        }
-        if (mintCount < 3 && navyCount < 3) continue;
-      const pixel = document.createElement("span");
-      const angle = Math.random() * Math.PI * 2;
-      const distance = 75 + Math.random() * 90;
-      pixel.className = mintCount > navyCount ? "is-mint" : "";
-      pixel.style.setProperty("--tx", `${Math.cos(angle) * distance}px`);
-      pixel.style.setProperty("--ty", `${Math.sin(angle) * distance}px`);
-      pixel.style.setProperty("--delay", `${reduced ? 0 : (row + col) * 12 + Math.random() * 180}ms`);
-      pixel.style.left = `${col * 100 / (grid - 1)}%`;
-      pixel.style.top = `${row * 100 / (grid - 1)}%`;
-      field.append(pixel);
-      }
-    }
-  };
-  image.src = "./assets/nucleo360-logo.svg?v=2";
 }
 
 function formatAuthError(error) {

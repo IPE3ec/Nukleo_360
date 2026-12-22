@@ -1,18 +1,18 @@
-const CACHE_NAME = "ipe3-alma-shell-v90";
+const CACHE_NAME = "ipe3-alma-shell-v103";
 const LEGACY_CACHE_NAME = "ipe3-v3.0.0";
 const APP_SHELL = [
   "./",
   "./index.html",
   "./login.html",
-  "./styles.css?v=69",
-  "./app.js?v=76",
-  "./favicon.ico?v=2",
-  "./assets/nucleo360-192.png?v=1",
-  "./assets/nucleo360-512.png?v=1",
-  "./assets/nucleo360-favicon.png?v=1",
-  "./assets/nucleo360-logo.svg?v=1",
+  "./styles.css?v=80",
+  "./app.js?v=85",
+  "./favicon.ico?v=11",
+  "./assets/nucleo360-192.png?v=10",
+  "./assets/nucleo360-512.png?v=10",
+  "./assets/nucleo360-favicon.png?v=11",
+  "./assets/nucleo360-logo.svg?v=12",
   "./config.js?v=43",
-  "./manifest.webmanifest",
+  "./manifest.webmanifest?v=2",
 ];
 const SHELL_URLS = new Set(APP_SHELL.map((path) => new URL(path, self.registration.scope).href));
 
@@ -68,8 +68,8 @@ self.addEventListener("push", (event) => {
       const url = payload.data?.url || new URL("./", self.registration.scope).href;
       await self.registration.showNotification(title, {
         body,
-        icon: "./assets/nucleo360-192.png",
-        badge: "./assets/nucleo360-192.png",
+        icon: "./assets/nucleo360-192.png?v=10",
+        badge: "./assets/nucleo360-192.png?v=10",
         silent: false,
         vibrate: [180, 90, 180],
         requireInteraction: true,
