@@ -978,7 +978,7 @@ function getAlmaApiBridge() {
   return almaApiBridgeReady;
 }
 
-async function callAlmaApi(type, action, values) {
+async function callAlmaApi(type, action, values, timeoutMs = 60000) {
   const bridge = await getAlmaApiBridge();
   const requestId = newId();
   const payload = {
@@ -991,7 +991,7 @@ async function callAlmaApi(type, action, values) {
     const timeout = setTimeout(() => {
       pendingAlmaApiRequests.delete(requestId);
       reject(new Error("Apps Script tardó demasiado en responder. Inténtalo nuevamente."));
-    }, 60000);
+    }, timeoutMs);
     pendingAlmaApiRequests.set(requestId, { resolve, reject, timeout });
     bridge.postMessage({ type: "alma-api-request", requestId, payload }, "*");
   });
@@ -1036,7 +1036,8 @@ async function managementRequest(action, values = {}) {
     }
     return result;
   }
-  return callAlmaApi("management", action, values);
+  const timeoutMs = ["googleContactsPreview", "googleContactsSync"].includes(action) ? 300000 : 60000;
+  return callAlmaApi("management", action, values, timeoutMs);
 }
 
 async function rewardsRequest(action, values = {}) {
@@ -2373,7 +2374,9 @@ function normalizeSearchValue(value) {
 }
 
 function recordSearchValues(key, record) {
-  const values = Object.values(record);
+  const values = Object.entries(record)
+    .filter(([field]) => !["googleResourceName", "googleSyncSnapshot", "googleSyncConflicts"].includes(field))
+    .map(([, value]) => value);
   if (key !== "quotes") return values;
 
   values.push(record.clientName, record.clientId, record.business, record.businessName, record.company, record.organization);
@@ -2421,6 +2424,7 @@ function renderModule(key, query = "") {
     <div class="table-toolbar ${["clients", "products"].includes(key) ? "clients-toolbar" : ""}">
       <input class="search-input" id="record-search" type="search" placeholder="${escapeHtml(searchPlaceholder)}" aria-label="${escapeHtml(searchAriaLabel)}" value="${escapeHtml(query)}">
       ${key === "clients" ? '<button class="button button-quiet contact-import-button" data-action="import-proforma-contacts" type="button">Importar contactos de proformas</button>' : ""}
+      ${key === "clients" && ["superadmin", "admin"].includes(currentRole) ? '<button class="button button-quiet contact-import-button" data-action="sync-google-contacts" type="button">Sincronizar agenda IPE3</button>' : ""}
       ${key === "clients" ? `<label class="client-filter"><span>Estado</span><select class="search-input" id="client-status-filter" aria-label="Filtrar clientes por estado"><option value="">Todos</option>${clientStatuses.map((status) => `<option value="${escapeHtml(status)}" ${clientStatusFilter === status ? "selected" : ""}>${escapeHtml(status)}</option>`).join("")}</select></label>
       <label class="client-filter"><span>Giro</span><select class="search-input" id="client-business-type-filter" aria-label="Filtrar clientes por giro de negocio"><option value="">Todos</option><option value="__unclassified" ${clientBusinessTypeFilter === "__unclassified" ? "selected" : ""}>Sin clasificar</option>${clientBusinessTypes.map((type) => `<option value="${escapeHtml(type)}" ${clientBusinessTypeFilter === type ? "selected" : ""}>${escapeHtml(type)}</option>`).join("")}</select></label>
       <label class="client-filter"><span>Registro desde</span><input class="search-input client-date-filter" id="client-date-from-filter" type="date" aria-label="Fecha de registro desde" value="${escapeHtml(clientDateFromFilter)}"></label>
@@ -3541,6 +3545,55 @@ async function importProformaContacts() {
   } finally {
     const currentButton = content.querySelector('[data-action="import-proforma-contacts"]');
     if (currentButton) currentButton.disabled = false;
+  }
+}
+
+async function syncGoogleContacts() {
+  const button = content.querySelector('[data-action="sync-google-contacts"]');
+  const originalButtonText = button?.textContent || "Sincronizar agenda IPE3";
+  if (button) button.disabled = true;
+  if (button) button.textContent = "Revisando agenda...";
+  try {
+    const preview = await managementRequest("googleContactsPreview");
+    const approved = window.confirm(
+      `Cuenta de Google Contacts de Apps Script: ${preview.accountEmail}. ` +
+      `Se importarán ${preview.imports} contacto(s) a Clientes y se crearán ${preview.creates} contacto(s) en Google. ` +
+      `Se actualizarán ${preview.updatesGoogle} en Google y ${preview.updatesClients} en NUKLEO. ` +
+      `${preview.conflicts.length} conflicto(s) y ${preview.staleLinks} vínculo(s) antiguo(s) requieren revisión. ` +
+      "No se eliminarán contactos. ¿Continuar?"
+    );
+    if (!approved) return;
+
+    if (button) button.textContent = "Sincronizando...";
+    const result = await managementRequest("googleContactsSync", { accountEmail: preview.accountEmail });
+    try {
+      const refreshed = await managementRequest("bootstrap");
+      data = normalizeRemoteData(refreshed.records);
+      render(document.querySelector("#record-search")?.value || "");
+    } catch (error) {
+      notify(`La sincronización terminó, pero no se pudo actualizar la vista: ${error.message}`, true);
+      return;
+    }
+
+    const conflictDetails = (result.conflicts || []).slice(0, 3)
+      .map((item) => `${item.clientName}: ${item.fields.join(", ")}`)
+      .join("; ");
+    const errorDetails = (result.errors || []).slice(0, 2).join("; ");
+    const message = [
+      `Google Contacts: ${result.imported} importado(s), ${result.createdGoogle} creado(s), ${result.updatedClients} cliente(s) y ${result.updatedGoogle} contacto(s) actualizados.`,
+      `${result.conflictCount} conflicto(s), ${result.staleLinks} vínculo(s) antiguo(s), ${result.errors.length} error(es).`,
+      conflictDetails,
+      errorDetails,
+    ].filter(Boolean).join(" ");
+    notify(message, Boolean(result.conflictCount || result.staleLinks || result.errors.length));
+  } catch (error) {
+    notify(`No se pudo sincronizar Google Contacts: ${error.message}`, true);
+  } finally {
+    const currentButton = content.querySelector('[data-action="sync-google-contacts"]');
+    if (currentButton) {
+      currentButton.disabled = false;
+      currentButton.textContent = originalButtonText;
+    }
   }
 }
 
@@ -4675,6 +4728,7 @@ content.addEventListener("click", (event) => {
     void loadCalendarEvents();
   }
   if (target.dataset.action === "import-proforma-contacts") importProformaContacts();
+  if (target.dataset.action === "sync-google-contacts") syncGoogleContacts();
   if (target.dataset.action === "clear-client-filters") {
     clientStatusFilter = "";
     clientBusinessTypeFilter = "";

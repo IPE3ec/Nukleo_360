@@ -9,7 +9,7 @@ const ALMA_MANAGEMENT_SHEETS = {
 
 const ALMA_MANAGEMENT_FIELDS = {
   clients: {
-    text: { name: 180, registrationDate: 10, organization: 180, businessType: 100, phone: 60, email: 254, status: 40, notes: 4000, sourcePath: 400 },
+    text: { name: 180, registrationDate: 10, organization: 180, businessType: 100, phone: 60, email: 254, status: 40, notes: 4000, sourcePath: 400, googleResourceName: 200, googleSyncSnapshot: 3000, googleSyncConflicts: 100 },
     required: ["name", "status"],
     enums: { status: ["Por revisar", "Activo", "Prospecto", "Inactivo"] },
   },
@@ -573,6 +573,10 @@ function handleAlmaManagementRequest_(data) {
   requireAlmaManagementAccess_(identity);
 
   if (action === "quoteSettings") return getAlmaQuoteSettings_(identity);
+  if (action === "googleContactsPreview") {
+    requireAlmaManagementAdmin_(identity);
+    return previewAlmaGoogleContactsSync_();
+  }
   if (action === "bootstrap") {
     const role = getAlmaManagementRole_(identity);
     return { success: true, role: role, records: getAlmaRoleScopedRecords_(role, identity) };
@@ -608,6 +612,12 @@ function handleAlmaManagementRequest_(data) {
   lock.waitLock(10000);
   let locked = true;
   try {
+    if (action === "googleContactsSync") {
+      requireAlmaManagementAdmin_(identity);
+      const result = syncAlmaGoogleContacts_(data.accountEmail);
+      logAlmaManagementAction_(identity, action, "clients", String(result.imported + result.createdGoogle));
+      return result;
+    }
     if (action === "upsert") {
       const role = getAlmaManagementRole_(identity);
       if (data.module === "development") requireAlmaSuperadmin_(identity);
