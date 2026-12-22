@@ -1908,12 +1908,32 @@ function ecuadorToday() {
 function renderStatusBars(records, statuses, field = "status") {
   return statuses.map((status) => {
     const count = records.filter((record) => record[field] === status).length;
+    if (!count) return "";
     const width = records.length ? Math.round((count / records.length) * 100) : 0;
     return `<div class="dashboard-bar-row"><span>${escapeHtml(status)}</span><span class="dashboard-bar-track"><span style="width:${width}%"></span></span><strong>${count}</strong></div>`;
   }).join("");
 }
 
+function renderDashboardStatCard({ key, label, value, hint, icon, pending = false }) {
+  const isPending = pending && Number(value) > 0;
+  return `<article class="stat-card${isPending ? " is-pending" : ""}" data-kpi="${escapeHtml(key)}">
+    <div class="stat-top"><span>${escapeHtml(label)}</span><span class="stat-icon">${escapeHtml(icon)}</span></div>
+    <strong class="stat-value">${escapeHtml(value)}</strong>
+    <span class="stat-hint">${escapeHtml(hint)}</span>
+  </article>`;
+}
+
+function renderDashboardMetrics(metrics) {
+  const visibleMetrics = metrics.filter(({ value }) => Number.isFinite(value) && value !== 0);
+  if (!visibleMetrics.length) return "";
+  return `<div class="dashboard-metrics">${visibleMetrics.map(({ label, value, display = value }) =>
+    `<span><small>${escapeHtml(label)}</small><strong>${escapeHtml(display)}</strong></span>`
+  ).join("")}</div>`;
+}
+
 function renderAccessRequestsPanel() {
+  if (!accessRequestsLoading && !accessRequestsError && !accessRequests.length) return "";
+  const accessRequestCount = accessRequestsLoading ? "…" : accessRequests.length;
   const body = accessRequestsLoading
     ? '<p class="dashboard-empty" role="status">Cargando solicitudes…</p>'
     : accessRequestsError
@@ -1932,11 +1952,11 @@ function renderAccessRequestsPanel() {
                 <button class="text-button danger" data-action="resolve-access-request" data-decision="reject" data-email="${escapeHtml(request.email)}" type="button">Rechazar</button>
               </span>
             </article>`).join("")}</div>`
-        : '<p class="dashboard-empty">No hay solicitudes pendientes.</p>';
+        : "";
   return `
-    <section class="panel access-requests-panel">
+    <section class="panel access-requests-panel${accessRequests.length ? " is-pending" : ""}">
       <div class="panel-heading">
-        <div><h2>Solicitudes pendientes <span class="access-request-count">${accessRequestsLoading ? "…" : accessRequests.length}</span></h2><p>${currentRole === "superadmin" ? "Revisa primero estas solicitudes y asigna el perfil que corresponda." : "Revisa estas solicitudes pendientes y asigna perfiles de cliente o técnico."}</p></div>
+        <div><h2>Solicitudes pendientes <span class="access-request-count">${accessRequestsError ? "—" : accessRequestCount}</span></h2><p>${currentRole === "superadmin" ? "Revisa primero estas solicitudes y asigna el perfil que corresponda." : "Revisa estas solicitudes pendientes y asigna perfiles de cliente o técnico."}</p></div>
         <button class="text-button" data-action="refresh-access-requests" type="button">Actualizar</button>
       </div>
       <div class="access-request-body">${body}</div>
@@ -2013,6 +2033,31 @@ function renderDashboard(query = "", isRolePreview = false) {
   const overdueProjects = openProjects.filter((record) => record.dueDate && record.dueDate < today);
   const currentMonthExpenses = data.expenses.filter((record) => String(record.date || "").startsWith(month));
   const acceptedQuotes = data.quotes.filter((record) => ["Aceptada", "Completada"].includes(record.status));
+  const quoteAmount = amountTotal(data.quotes);
+  const acceptedQuoteAmount = amountTotal(acceptedQuotes);
+  const monthExpenseAmount = amountTotal(currentMonthExpenses);
+  const pendingExpenseCount = currentMonthExpenses.filter((record) => record.status === "Pendiente").length;
+  const taskHint = [
+    overdueTasks.length ? `${overdueTasks.length} atrasadas` : "",
+    upcomingTasks.length ? `${upcomingTasks.length} próximas` : "",
+  ].filter(Boolean).join(" · ") || "En seguimiento";
+  const dashboardStats = [
+    { key: "clients", label: "Clientes", value: data.clients.length, hint: "registrados", icon: "◉" },
+    { key: "quotes", label: "Cotizaciones", value: data.quotes.length, hint: quoteAmount ? `${currency(quoteAmount)} cotizados` : "registradas", icon: "▤" },
+    { key: "projects", label: "Proyectos activos", value: openProjects.length, hint: overdueProjects.length ? `${overdueProjects.length} atrasados` : "En seguimiento", icon: "▦" },
+    { key: "tasks", label: "Actividades pendientes", value: openTasks.length, hint: taskHint, icon: "✓", pending: true },
+    { key: "products", label: "Productos en Sheets", value: data.products.length, hint: "aprobados y sincronizados", icon: "▣" },
+    {
+      key: "ocr",
+      label: "OCR por revisar",
+      value: productPlan ? productPlan.reviewCount : localProductCatalogLoading ? "…" : 0,
+      hint: productPlan
+        ? productPlan.planned.length ? `${productPlan.planned.length} listos para importar` : "Requieren revisión"
+        : "Cargando catálogo local",
+      icon: "⌕",
+      pending: true,
+    },
+  ].filter((stat) => stat.value === "…" || Number(stat.value) > 0);
   const activity = Object.entries(MODULES).flatMap(([key, module]) =>
     data[key].map((record) => ({ key, label: module.label, title: record.name || record.title || record.description || record.code || "Registro", date: record.updatedAt || record.createdAt }))
   ).sort((a, b) => String(b.date).localeCompare(String(a.date))).slice(0, 6);
@@ -2022,59 +2067,70 @@ function renderDashboard(query = "", isRolePreview = false) {
       <button class="button button-primary" data-action="new" type="button"><span aria-hidden="true">+</span> Crear registro</button>
     </div>
     ${["superadmin", "admin"].includes(currentRole) ? renderAccessRequestsPanel() : ""}
-    <section class="stats-grid dashboard-kpis" aria-label="Indicadores generales">
-      <article class="stat-card"><div class="stat-top"><span>Clientes</span><span class="stat-icon">◉</span></div><strong class="stat-value">${data.clients.length}</strong><span class="stat-hint">registrados</span></article>
-      <article class="stat-card"><div class="stat-top"><span>Cotizaciones</span><span class="stat-icon">▤</span></div><strong class="stat-value">${data.quotes.length}</strong><span class="stat-hint">${escapeHtml(currency(amountTotal(data.quotes)))} cotizados</span></article>
-      <article class="stat-card"><div class="stat-top"><span>Proyectos activos</span><span class="stat-icon">▦</span></div><strong class="stat-value">${openProjects.length}</strong><span class="stat-hint">${overdueProjects.length} atrasados</span></article>
-      <article class="stat-card"><div class="stat-top"><span>Actividades pendientes</span><span class="stat-icon">✓</span></div><strong class="stat-value">${openTasks.length}</strong><span class="stat-hint">${overdueTasks.length} atrasadas · ${upcomingTasks.length} próximas</span></article>
-      <article class="stat-card"><div class="stat-top"><span>Productos en Sheets</span><span class="stat-icon">▣</span></div><strong class="stat-value">${data.products.length}</strong><span class="stat-hint">aprobados y sincronizados</span></article>
-      <article class="stat-card"><div class="stat-top"><span>OCR por revisar</span><span class="stat-icon">⌕</span></div><strong class="stat-value">${productPlan ? productPlan.reviewCount : localProductCatalogLoading ? "…" : "—"}</strong><span class="stat-hint">${productPlan ? `${productPlan.planned.length} listos para importar` : "Catálogo local Tecnoglobal"}</span></article>
-    </section>
+    ${dashboardStats.length ? `<section class="stats-grid dashboard-kpis" data-count="${dashboardStats.length}" aria-label="Indicadores generales">${dashboardStats.map(renderDashboardStatCard).join("")}</section>` : ""}
     <div class="dashboard-panels">
+      ${data.quotes.length ? `
       <section class="panel">
         <div class="panel-heading"><h2>Cotizaciones y ventas</h2><button class="text-button" data-view="quotes" type="button">Ver cotizaciones</button></div>
         <div class="dashboard-panel-body">
-          <div class="dashboard-metrics"><span><small>Monto cotizado</small><strong>${escapeHtml(currency(amountTotal(data.quotes)))}</strong></span><span><small>Aceptado / completado</small><strong>${escapeHtml(currency(amountTotal(acceptedQuotes)))}</strong></span></div>
+          ${renderDashboardMetrics([
+            { label: "Monto cotizado", value: quoteAmount, display: currency(quoteAmount) },
+            { label: "Aceptado / completado", value: acceptedQuoteAmount, display: currency(acceptedQuoteAmount) },
+          ])}
           <div class="dashboard-bars">${renderStatusBars(data.quotes, ["Nueva", "Contactada", "Enviada", "Aceptada", "Rechazada", "Completada"])}</div>
         </div>
-      </section>
+      </section>` : ""}
+      ${data.projects.length ? `
       <section class="panel">
         <div class="panel-heading"><h2>Proyectos</h2><button class="text-button" data-view="projects" type="button">Ver proyectos</button></div>
         <div class="dashboard-panel-body">
-          <div class="dashboard-metrics"><span><small>Activos</small><strong>${openProjects.length}</strong></span><span><small>Con entrega vencida</small><strong>${overdueProjects.length}</strong></span></div>
+          ${renderDashboardMetrics([
+            { label: "Activos", value: openProjects.length },
+            { label: "Con entrega vencida", value: overdueProjects.length },
+          ])}
           <div class="dashboard-bars">${renderStatusBars(data.projects, ["Por revisar", "Planificado", "En curso", "En revisión", "Completado", "Pausado"])}</div>
         </div>
-      </section>
-      <section class="panel">
+      </section>` : ""}
+      ${overdueTasks.length || upcomingTasks.length ? `
+      <section class="panel is-pending">
         <div class="panel-heading"><h2>Actividades</h2><button class="text-button" data-view="tasks" type="button">Ver actividades</button></div>
         <div class="dashboard-panel-body">
-          <div class="dashboard-metrics"><span><small>Atrasadas</small><strong>${overdueTasks.length}</strong></span><span><small>Próximos 7 días</small><strong>${upcomingTasks.length}</strong></span></div>
+          ${renderDashboardMetrics([
+            { label: "Atrasadas", value: overdueTasks.length },
+            { label: "Próximos 7 días", value: upcomingTasks.length },
+          ])}
           <div class="dashboard-list">
             ${overdueTasks.slice(0, 4).map((record) => `<button class="dashboard-list-row" data-view="tasks" type="button"><span>${escapeHtml(record.title || "Actividad")}</span><small>Vencida · ${dateLabel(record.dueDate)}</small></button>`).join("") || `<p class="dashboard-empty">No hay actividades atrasadas.</p>`}
           </div>
         </div>
-      </section>
-      <section class="panel">
+      </section>` : ""}
+      ${currentMonthExpenses.length ? `
+      <section class="panel${pendingExpenseCount ? " is-pending" : ""}">
         <div class="panel-heading"><h2>Gastos del mes</h2><button class="text-button" data-view="expenses" type="button">Ver gastos</button></div>
         <div class="dashboard-panel-body">
-          <div class="dashboard-metrics"><span><small>Total registrado</small><strong>${escapeHtml(currency(amountTotal(currentMonthExpenses)))}</strong></span><span><small>Pendientes de pago</small><strong>${currentMonthExpenses.filter((record) => record.status === "Pendiente").length}</strong></span></div>
+          ${renderDashboardMetrics([
+            { label: "Total registrado", value: monthExpenseAmount, display: currency(monthExpenseAmount) },
+            { label: "Pendientes de pago", value: pendingExpenseCount },
+          ])}
           <p class="dashboard-footnote">Período: ${escapeHtml(month)}</p>
         </div>
-      </section>
+      </section>` : ""}
+      ${data.equipment.length || data.products.length || localProductCatalog?.products.length || localProductCatalogLoading ? `
       <section class="panel">
         <div class="panel-heading"><h2>Equipos y productos</h2><button class="text-button" data-view="equipment" type="button">Ver equipos</button></div>
         <div class="dashboard-panel-body">
           <div class="dashboard-bars">${renderStatusBars(data.equipment, ["Disponible", "En uso", "En mantenimiento", "Fuera de servicio"])}</div>
-          <button class="dashboard-catalog-link" data-view="products" type="button"><span><strong>Productos sincronizados</strong><small>Confirmados en Google Sheets</small></span><strong>${data.products.length}</strong></button>
-          <button class="dashboard-catalog-link" data-view="products" type="button"><span><strong>Catálogo OCR local</strong><small>${productPlan ? `${productPlan.planned.length} listos · ${productPlan.reviewCount} por revisar` : "Se carga desde esta computadora"}</small></span><strong>${localProductCatalog?.products.length ?? "—"}</strong></button>
+          ${data.products.length ? `<button class="dashboard-catalog-link" data-view="products" type="button"><span><strong>Productos sincronizados</strong><small>Confirmados en Google Sheets</small></span><strong>${data.products.length}</strong></button>` : ""}
+          ${localProductCatalog?.products.length ? `<button class="dashboard-catalog-link" data-view="products" type="button"><span><strong>Catálogo OCR local</strong><small>${productPlan ? `${productPlan.planned.length} listos · ${productPlan.reviewCount} por revisar` : "Se carga desde esta computadora"}</small></span><strong>${localProductCatalog.products.length}</strong></button>` : localProductCatalogLoading ? `<button class="dashboard-catalog-link" data-view="products" type="button"><span><strong>Catálogo OCR local</strong><small>Cargando catálogo local</small></span><strong>…</strong></button>` : ""}
         </div>
-      </section>
+      </section>` : ""}
+      ${activity.length ? `
       <section class="panel">
         <div class="panel-heading"><h2>Actividad reciente</h2><span>${countAll()} registros</span></div>
         <div class="activity-list">
-          ${activity.length ? activity.map((item) => `<button class="activity-row" data-view="${escapeHtml(item.key)}" type="button"><span class="activity-main"><strong>${escapeHtml(item.title)}</strong><small>${escapeHtml(item.label)}</small></span><span class="activity-meta">${dateLabel(item.date?.slice(0, 10))}</span></button>`).join("") : `<div class="empty-state"><strong>Aún no hay registros</strong>Empieza creando un cliente, una cotización o un proyecto.</div>`}
+          ${activity.map((item) => `<button class="activity-row" data-view="${escapeHtml(item.key)}" type="button"><span class="activity-main"><strong>${escapeHtml(item.title)}</strong><small>${escapeHtml(item.label)}</small></span><span class="activity-meta">${dateLabel(item.date?.slice(0, 10))}</span></button>`).join("")}
         </div>
-      </section>
+      </section>` : ""}
     </div>`;
 }
 
@@ -2165,10 +2221,10 @@ function renderDashboardRolePreview() {
   ];
   const roleLabel = ROLE_LABELS[previewRole];
   return `
-    <section class="dashboard-preview-real-requests" aria-label="Solicitudes reales de acceso">
+    ${actualAccessRequestsPanel ? `<section class="dashboard-preview-real-requests" aria-label="Solicitudes reales de acceso">
       <p class="eyebrow">SOLICITUDES REALES · SUPERADMINISTRACIÓN</p>
       ${actualAccessRequestsPanel}
-    </section>
+    </section>` : ""}
     <section class="dashboard-role-preview" aria-label="Vista previa del panel ${escapeHtml(roleLabel)}">
       <div class="dashboard-role-preview-heading">
         <div><p class="eyebrow">CONTROL DE CALIDAD · VISTA PREVIA</p><h2>Panel de ${escapeHtml(roleLabel)}</h2></div>
@@ -2312,11 +2368,32 @@ function renderCell(record, column) {
   return escapeHtml(value || "—");
 }
 
+function normalizeSearchValue(value) {
+  return String(value ?? "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").trim().toLocaleLowerCase("es");
+}
+
+function recordSearchValues(key, record) {
+  const values = Object.values(record);
+  if (key !== "quotes") return values;
+
+  values.push(record.clientName, record.clientId, record.business, record.businessName, record.company, record.organization);
+  const quoteClient = normalizeSearchValue(record.client || record.clientName || record.clientId);
+  if (quoteClient) {
+    const linkedClient = data.clients.find((client) =>
+      [client.id, client.name, client.organization, client.email]
+        .some((value) => normalizeSearchValue(value) === quoteClient)
+    );
+    if (linkedClient) values.push(linkedClient.name, linkedClient.organization, linkedClient.email);
+  }
+  return values;
+}
+
 function renderModule(key, query = "") {
   const module = MODULES[key];
   if (!module) return "";
-  const normalizedQuery = query.trim().toLocaleLowerCase("es");
-  const searchedRecords = data[key].filter((record) => !normalizedQuery || Object.values(record).some((value) => String(value ?? "").toLocaleLowerCase("es").includes(normalizedQuery)));
+  const normalizedQuery = normalizeSearchValue(query);
+  const searchedRecords = data[key].filter((record) => !normalizedQuery || recordSearchValues(key, record)
+    .some((value) => normalizeSearchValue(value).includes(normalizedQuery)));
   const records = key === "clients" ? searchedRecords.filter(matchesClientFilters) : searchedRecords;
   const hasClientFilters = key === "clients" && Boolean(clientStatusFilter || clientBusinessTypeFilter || clientDateFromFilter || clientDateToFilter);
   const clientStatuses = key === "clients"
@@ -2330,14 +2407,20 @@ function renderModule(key, query = "") {
     : `${records.length} ${key === "clients" ? records.length === 1 ? "cliente" : "clientes" : records.length === 1 ? "registro" : "registros"}${key === "clients" && records.length !== data.clients.length ? ` de ${data.clients.length}` : ""}`;
   const canEditRecords = currentRole !== "usuario";
   const tableActionsHeader = canEditRecords ? "<th scope=\"col\">Acciones</th>" : "";
+  const searchPlaceholder = key === "quotes"
+    ? "Buscar cotizaciones por cliente o negocio..."
+    : `Buscar ${module.label.toLocaleLowerCase("es")}${key === "products" ? " en Google Sheets" : ""}...`;
+  const searchAriaLabel = key === "quotes"
+    ? "Buscar cotizaciones por cliente o negocio"
+    : `Buscar en ${module.label}${key === "products" ? " en Google Sheets" : ""}`;
   return `
     <div class="page-heading">
       <div><p class="eyebrow">${currentRole === "usuario" ? "PORTAL DEL CLIENTE" : "GESTIÓN OPERATIVA"}</p><h1>${currentRole === "usuario" ? "Mis cotizaciones" : escapeHtml(module.label)}</h1><p>${currentRole === "usuario" ? "Consulta tus solicitudes y envía una nueva. Solo se mostrarán cotizaciones asociadas al correo verificado de tu cuenta." : escapeHtml(module.description)}</p></div>
       <button class="button button-primary" data-action="new" type="button"><span aria-hidden="true">+</span> ${currentRole === "usuario" ? "Solicitar cotización" : `Nuevo ${escapeHtml(module.singular)}`}</button>
     </div>
     <div class="table-toolbar ${["clients", "products"].includes(key) ? "clients-toolbar" : ""}">
-      <input class="search-input" id="record-search" type="search" placeholder="Buscar ${escapeHtml(module.label.toLocaleLowerCase("es"))}${key === "products" ? " en Google Sheets" : ""}..." aria-label="Buscar en ${escapeHtml(module.label)}${key === "products" ? " en Google Sheets" : ""}" value="${escapeHtml(query)}">
-      ${key === "clients" ? '<button class="button button-quiet contact-import-button" data-action="import-proforma-contacts" type="button">Actualizar fechas y contactos</button>' : ""}
+      <input class="search-input" id="record-search" type="search" placeholder="${escapeHtml(searchPlaceholder)}" aria-label="${escapeHtml(searchAriaLabel)}" value="${escapeHtml(query)}">
+      ${key === "clients" ? '<button class="button button-quiet contact-import-button" data-action="import-proforma-contacts" type="button">Importar contactos de proformas</button>' : ""}
       ${key === "clients" ? `<label class="client-filter"><span>Estado</span><select class="search-input" id="client-status-filter" aria-label="Filtrar clientes por estado"><option value="">Todos</option>${clientStatuses.map((status) => `<option value="${escapeHtml(status)}" ${clientStatusFilter === status ? "selected" : ""}>${escapeHtml(status)}</option>`).join("")}</select></label>
       <label class="client-filter"><span>Giro</span><select class="search-input" id="client-business-type-filter" aria-label="Filtrar clientes por giro de negocio"><option value="">Todos</option><option value="__unclassified" ${clientBusinessTypeFilter === "__unclassified" ? "selected" : ""}>Sin clasificar</option>${clientBusinessTypes.map((type) => `<option value="${escapeHtml(type)}" ${clientBusinessTypeFilter === type ? "selected" : ""}>${escapeHtml(type)}</option>`).join("")}</select></label>
       <label class="client-filter"><span>Registro desde</span><input class="search-input client-date-filter" id="client-date-from-filter" type="date" aria-label="Fecha de registro desde" value="${escapeHtml(clientDateFromFilter)}"></label>
@@ -3178,8 +3261,19 @@ function renderCalendar() {
           ? `<button class="calendar-event-chip" data-action="edit-calendar-event" data-id="${escapeHtml(event.id)}" type="button" title="${escapeHtml([event.title, event.client].filter(Boolean).join(" · "))}">${label}</button>`
           : `<div class="calendar-event-chip is-readonly" title="${escapeHtml([event.title, event.client].filter(Boolean).join(" · "))}">${label}</div>`;
       }).join("")}${dayEvents.length > 3 ? `<span class="calendar-more">+${dayEvents.length - 3} más</span>` : ""}</div>
+      ${dayEvents.length ? `<span class="calendar-event-marker" aria-label="${dayEvents.length} citas">${dayEvents.length}</span>` : ""}
     </div>`;
   }).join("");
+  const mobileAgenda = [...calendarEvents]
+    .sort((a, b) => `${a.date} ${a.allDay ? "00:00" : a.startTime || ""}`.localeCompare(`${b.date} ${b.allDay ? "00:00" : b.startTime || ""}`))
+    .map((event) => {
+      const time = event.allDay ? "Todo el día" : [event.startTime, event.endTime].filter(Boolean).join("–");
+      const details = [dateLabel(event.date), time, event.client].filter(Boolean).join(" · ");
+      const content = `<span class="calendar-mobile-event-copy"><strong>${escapeHtml(event.title)}</strong><small>${escapeHtml(details)}</small></span><span class="calendar-mobile-event-action">${event.managed ? "Editar" : "Cita"}</span>`;
+      return event.managed
+        ? `<button class="calendar-mobile-event" data-action="edit-calendar-event" data-id="${escapeHtml(event.id)}" type="button">${content}</button>`
+        : `<article class="calendar-mobile-event">${content}</article>`;
+    }).join("");
   return `
     <div class="page-heading">
       <div><p class="eyebrow">AGENDA COMPARTIDA · IPE3</p><h1>Calendario</h1><p>Citas sincronizadas con el calendario compartido de IPE3.</p></div>
@@ -3201,6 +3295,10 @@ function renderCalendar() {
         ${["Lun", "Mar", "Mié", "Jue", "Vie", "Sáb", "Dom"].map((day) => `<div class="calendar-weekday" role="columnheader">${day}</div>`).join("")}
         ${cells}
       </div>
+      ${calendarEvents.length ? `<section class="calendar-mobile-agenda" aria-label="Citas del mes">
+        <div class="calendar-mobile-agenda-heading"><h3>Citas del mes</h3><span>${calendarEvents.length}</span></div>
+        ${mobileAgenda}
+      </section>` : ""}
     </section>
   `;
 }
@@ -4017,7 +4115,15 @@ async function runServerAction(action, confirmation = "") {
       body: JSON.stringify({ action, confirm: confirmation }),
     });
     const result = await response.json();
-    if (!response.ok) throw new Error(result.error || "No se pudo ejecutar la acción.");
+    if (!response.ok) {
+      const execution = result.result || {};
+      const detail = [result.error, execution.stderr || execution.stdout]
+        .map((value) => String(value || "").trim())
+        .filter(Boolean)
+        .join(": ");
+      const exitCode = Number.isFinite(execution.exitCode) ? ` (código ${execution.exitCode})` : "";
+      throw new Error(`${detail || "No se pudo ejecutar la acción."}${exitCode}`);
+    }
     notify(action === "reboot_phone" ? "Reinicio del teléfono solicitado." : "Acción enviada al servidor.");
     await loadServerStatus();
   } catch (error) {
