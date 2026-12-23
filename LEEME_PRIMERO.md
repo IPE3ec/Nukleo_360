@@ -35,6 +35,15 @@ Control Óptico es un sistema distinto. No se deben guardar datos clínicos u op
 - **`whatsapp-cloud-api`:** puente de webhook a los agentes de Apps Script; pendiente de despliegue y conexión.
 - **Extractor OCR:** procesamiento local de catálogos Tecnoglobal; los archivos fuente no se suben.
 
+## Proyectos alojados en el Realme
+
+- **`server-projects/Nukleo_360`:** proyecto principal de NUKLEO 360. Contiene el frontend PWA, `server.py`, Apps Script, Functions, pruebas, catálogo local, documentos y utilidades de OCR. `server.py` escucha en `8765` y permite control remoto desde NUKLEO 360. No reemplaza Apps Script: Google Sheets sigue siendo la fuente oficial de datos de negocio.
+- **`server-projects/servidor-gt`:** API FastAPI de producción en el puerto `8000`, con el panel de agentes y la API de transición de NUKLEO 360. Usa SQLite privada para pruebas de acceso, roles e importación no destructiva y no es la fuente oficial de datos de producción.
+- **`server-projects/servidor-gt-staging`:** copia de staging del FastAPI preparada para el puerto `8001`, utilizada para pruebas sin alterar el servidor de producción.
+- **`server-projects/IPE3-Control_Optico`:** frontend de Control Óptico y archivo `ControlOptico.gs`. La publicación real usa Render para el frontend y Apps Script para el backend. No contiene datos clínicos ni hojas de producción.
+
+Los comandos completos de activación y verificación de estos servicios están documentados en [`README.md`](README.md#cómo-activar-los-servicios). Todos los comandos se ejecutan dentro de Termux; no se deben copiar tokens o secretos en la documentación.
+
 El manual técnico, incluidas las rutas de datos y los límites de seguridad, aparece más abajo para los perfiles administrativos.
 
 ## Bitácora de cambios confirmados
