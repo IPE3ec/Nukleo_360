@@ -209,53 +209,34 @@ modificar datos.
 2. Control Óptico envía `registerOpticaProfile` al backend de NUKLEO360 con el nombre de la óptica, responsable y teléfono.
 3. NUKLEO360 registra esos datos en `ALMA_Solicitudes_Opticas`; el alta no concede acceso por sí sola.
 4. El superadministrador abre **Desarrollo → Solicitudes nuevas de óptica**.
-5. **Preparar demo 10 días** abre el formulario con el periodo de prueba y fechas de diez días calendario.
-6. El superadministrador completa el `opticaId` y los IDs de la carpeta y hojas privadas de la óptica antes de guardar la demo activa.
-7. La licencia vigente se guarda en `almaLicenses` de Firestore.
-8. Control Óptico consulta la licencia por correo e `opticaId`.
-9. El backend permite una licencia única, activa, vigente y con recursos válidos si está pagada o si es una demo gratuita válida.
-10. Al pasar el décimo día de la demo, el backend bloquea el acceso. Para renovar, el superadministrador cambia la licencia al plan mensual o anual, registra el precio acordado y confirma el pago.
+5. En **Nuevo licencia**, el superadministrador completa cliente, correo de acceso e `opticaId`, y confirma **Crear base de demo**.
+6. El Apps Script de NUKLEO copia las plantillas clínica y operativa a una carpeta privada por óptica en el Drive operativo de IPE3, genera sus URLs e IDs y activa la demo por diez días.
+7. Las URLs/IDs de carpeta y hojas se guardan en `almaLicenses` de Firestore. El formulario no pide que se peguen manualmente.
+8. Control Óptico consulta la licencia por correo e `opticaId`; el correo verificado del cliente sigue separado de la cuenta que aloja las hojas.
+9. Tras confirmar el pago, el superadministrador edita el plan y guarda. Apps Script copia los datos actuales de las hojas demo a una carpeta privada definitiva, conserva intacta la demo y actualiza los IDs de la licencia.
+10. El backend permite una licencia única, activa, vigente, pagada y con recursos válidos; también permite una demo gratuita válida. Al pasar el décimo día, bloquea la demo.
 
-La demo empieza al guardar la licencia activa, no al primer registro. En la solicitud, el nombre comercial, responsable, teléfono y correo se reciben desde Control Óptico; el correo es la cuenta verificada de Firebase y no debe inventarse ni crearse desde NUKLEO. En el formulario, esos datos quedan precargados y protegidos contra cambios al preparar la licencia. La aplicación se fija en **IPE3 Control Óptico**.
+Las plantillas maestras no son las bases de trabajo: cada óptica recibe sus propias copias privadas. No se crea una base SQL ni un proyecto Apps Script separado por óptica; las operaciones se ejecutan desde el Apps Script de NUKLEO autorizado para la cuenta operativa de IPE3. El cliente accede a Control Óptico con su correo verificado y no necesita conocer el correo operativo ni tener acceso directo a las hojas.
 
-El sistema todavía no crea automáticamente la carpeta, las hojas o el proyecto Apps Script, por lo que tampoco puede generar sus URLs reales. Hoy deben existir recursos privados de esa óptica; al proporcionar sus IDs o enlaces, NUKLEO valida los valores. La futura autorización OAuth de Google permitirá crear los recursos y obtener los enlaces reales bajo la cuenta de la óptica. No se deben usar hojas compartidas entre ópticas para datos reales de pacientes.
-
-## Arquitectura prevista para Apps Script por óptica
-
-La opción segura para que cada óptica tenga su propio proyecto Apps Script es:
-
-1. El usuario de la óptica inicia sesión con su cuenta Google.
-2. NUKLEO360 solicita autorización OAuth para crear proyectos Apps Script.
-3. La cuenta de la óptica autoriza los alcances necesarios.
-4. El navegador crea un proyecto Apps Script bajo esa cuenta.
-5. Se copia `ControlOptico.gs` al proyecto.
-6. Se crea una carpeta Drive privada de la óptica.
-7. Se crean las hojas clínica y operativa con encabezados iniciales.
-8. Se despliega una Web App con acceso público al endpoint.
-9. NUKLEO360 guarda `opticaId`, carpeta, hojas y URL del proyecto.
-
-NUKLEO360 no puede crear un proyecto Apps Script bajo otro correo sin el
-consentimiento OAuth de ese correo. La creación automática requiere una
-pantalla de consentimiento OAuth y un cliente OAuth configurado en Google
-Cloud.
+El código del botón y la provisión está preparado localmente, pero no desplegado. Antes de usarlo en producción, configura las propiedades y sigue los pasos de autorización indicados en [Crear bases privadas para las ópticas](#crear-bases-privadas-para-las-ópticas).
 
 ### Datos que debe guardar el proyecto de la óptica
 
 - `opticaId`
-- Carpeta Drive clínica
+- Carpeta privada de Drive asignada a esa óptica
 - ID de la hoja de historias clínicas
 - ID de la hoja de operaciones
 - Correo del administrador
 - Persona de contacto
 - Teléfono
-- URL del despliegue del backend
+- Estado y vigencia de la licencia
 
 ### Campos del formulario de licencia
 
 - Aplicación: fijo en `IPE3 Control Óptico`, no editable en el frontend ni aceptado diferente por el backend.
 - Cliente/óptica, persona de contacto, correo y teléfono: se toman de la solicitud y quedan no editables al preparar la licencia.
 - Correo de acceso: es la dirección verificada que el cliente usó para iniciar sesión; no se genera una cuenta de correo nueva.
-- `opticaId`, carpeta, hojas y URL: se completan al crear el proyecto.
+- `opticaId`: se captura en el formulario; carpeta y hojas se generan al crear la base de demo. No se crea un proyecto Apps Script independiente por óptica.
 - Plan, precio, fechas, estado y pago: los administra el superadministrador.
 
 ## Pendiente antes de producción
@@ -264,19 +245,11 @@ Cloud.
 2. Confirmar `FIREBASE_WEB_API_KEY`, `NUKLEO_API_URL` y
    `CONTROL_OPTICO_LICENSE_SECRET`.
 3. Crear una cuenta de prueba nueva y probar el registro completo.
-4. Crear una licencia demo de 10 días en NUKLEO360.
-5. Probar el bloqueo al vencer el día 10 y el periodo de cortesía.
-6. Probar el pago y la activación de la licencia anual sobre la misma óptica.
-7. Crear copias QA aisladas de las hojas clínica y operativa.
-8. Crear el cliente OAuth de Google para la autorización por óptica.
-9. Implementar la pantalla de consentimiento OAuth para crear el proyecto
-   Apps Script bajo el correo de la óptica.
-10. Crear carpeta, hojas y encabezados iniciales para cada nueva óptica.
-11. Guardar la URL del proyecto y los IDs en la licencia de NUKLEO360.
-12. Confirmar que el Apps Script se ejecuta como la cuenta autorizada de
-    IPE3 Engineering y puede editar ambas hojas.
-13. Desactivar los despliegues antiguos de Apps Script.
-14. Resolver el arranque automático solo desde el teléfono, sin depender del PC.
+4. Configurar las cuatro propiedades `CONTROL_OPTICO_*` para el correo ejecutor, la carpeta raíz privada y ambas plantillas.
+5. Ejecutar `authorizeControlOpticaProvisioning`, comprobar que el Apps Script se ejecuta con la cuenta operativa correcta y volver a desplegarlo con permisos de Drive.
+6. Probar creación de demo, bloqueo al vencer y copia pagada con datos QA aislados; verificar que la demo queda intacta y que las carpetas no se comparten.
+7. Desactivar los despliegues antiguos de Apps Script.
+8. Resolver el arranque automático solo desde el teléfono, sin depender del PC.
 
 ## Precauciones
 
@@ -371,7 +344,7 @@ En cada dispositivo, abre la campana y activa **sonido y voz** una vez. Al inici
 
 ## Desarrollo y licencias de aplicaciones
 
-La pestaña **Desarrollo** solo está disponible para el superadministrador. Permite registrar una demo de 10 días o una licencia mensual/anual, el correo de inicio de sesión, `opticaId`, carpeta Drive e IDs de las hojas clínica y operativa, precio acordado, vigencia y estado de pago. Las licencias vigentes se guardan en la colección `almaLicenses` de Firestore; `ALMA_Desarrollo` se conserva como respaldo de migración. Es un registro administrativo: no procesa cobros automáticamente.
+La pestaña **Desarrollo** solo está disponible para el superadministrador. Permite crear la base privada de demo y registrar licencias mensuales/anuales, el correo de inicio de sesión, `opticaId`, IDs generados de Drive/Sheets, precio acordado, vigencia y estado de pago. Las licencias vigentes se guardan en la colección `almaLicenses` de Firestore; `ALMA_Desarrollo` se conserva como respaldo de migración. Es un registro administrativo: no procesa cobros automáticamente.
 
 - **Básico / Emprendedor:** $240–$300 USD al año.
 - **Profesional / Estándar:** $380–$480 USD al año.
@@ -387,7 +360,20 @@ El enlace anterior `login.html` redirige a la entrada actual (`index.html`).
 
 NUKLEO 360 es la autoridad de licencias. El registro vigente vive en `almaLicenses` de Firestore. Cada licencia de Control Óptico debe incluir el correo de inicio de sesión, el ID exacto de la óptica (`opticaId`), la carpeta (`driveFolderId`) y los IDs de las hojas clínica y operativa. El correo se compara con el correo verificado del usuario que inicia sesión; no está ligado a la cuenta propietaria de las hojas. El backend responde con acceso permitido solo para una licencia única, activa, vigente y con recursos válidos: una licencia pagada o una demo gratuita válida de exactamente 10 días. La decisión falla cerrada ante licencia faltante, duplicada, vencida, impaga o sin hojas.
 
-El endpoint servidor-a-servidor de NUKLEO 360 requiere la propiedad `CONTROL_OPTICO_LICENSE_SECRET`, de al menos 32 caracteres aleatorios. El mismo secreto debe estar guardado en las propiedades del Apps Script de Control Óptico; nunca debe aparecer en HTML, JavaScript público o `api-config.json`. Configura además `FIREBASE_WEB_API_KEY` y `NUKLEO_API_URL` en Control Óptico. Cuando una cuenta verificada inicia sesión en Control Óptico sin una licencia asociada a su correo, Control Óptico registra una solicitud en `ALMA_Solicitudes_Opticas`; el superadministrador la consulta en **Desarrollo → Solicitudes nuevas de óptica** y desde allí puede preparar el registro de licencia. El alta no activa automáticamente la licencia. Actualiza/despliega el `Code.gs` combinado o `Management.gs` de NUKLEO 360 antes de conectar el servicio de Control Óptico.
+El endpoint servidor-a-servidor de NUKLEO 360 requiere la propiedad `CONTROL_OPTICO_LICENSE_SECRET`, de al menos 32 caracteres aleatorios. El mismo secreto debe estar guardado en las propiedades del Apps Script de Control Óptico; nunca debe aparecer en HTML, JavaScript público o `api-config.json`. Configura además `FIREBASE_WEB_API_KEY` y `NUKLEO_API_URL` en Control Óptico. Cuando una cuenta verificada inicia sesión en Control Óptico sin una licencia asociada a su correo, Control Óptico registra una solicitud en `ALMA_Solicitudes_Opticas`; el superadministrador la consulta en **Desarrollo → Solicitudes nuevas de óptica** y prepara el registro de licencia. El registro de solicitud por sí solo no activa nada: el superadministrador inicia la demo desde **Crear base de demo** después de configurar y desplegar la provisión. Actualiza/despliega el `Code.gs` combinado o `Management.gs` de NUKLEO 360 antes de conectar el servicio de Control Óptico.
+
+### Crear bases privadas para las ópticas
+
+En **Desarrollo → Nuevo licencia**, el superadministrador puede elegir **Crear base de demo**. Apps Script copia las dos plantillas de Google Sheets en una carpeta privada por óptica, activa una demo de diez días y completa en Firestore las URLs e IDs de carpeta y hojas. Al cambiar una demo a un plan pagado con pago confirmado, **Guardar registro** pide confirmación, copia las hojas con sus datos a una carpeta pagada nueva y actualiza las URLs/IDs de la licencia; la copia demo queda intacta. Las hojas no se comparten con el correo de acceso del cliente: Control Óptico obtiene los IDs a través del backend.
+
+Antes de desplegar, configura en **Apps Script → Configuración del proyecto → Propiedades del script**:
+
+- `CONTROL_OPTICO_STORAGE_ACCOUNT_EMAIL`: cuenta que debe ejecutar la implementación de Apps Script.
+- `CONTROL_OPTICO_BASE_FOLDER_ID`: carpeta raíz propiedad de esa cuenta, privada y dedicada a las bases; no uses una carpeta pública ni compartida con clientes.
+- `CONTROL_OPTICO_CLINICAL_TEMPLATE_ID`: ID de la plantilla nativa de Google Sheets de historias clínicas.
+- `CONTROL_OPTICO_OPERATIONS_TEMPLATE_ID`: ID de la plantilla nativa de Google Sheets de operaciones.
+
+El proyecto debe ejecutarse como la cuenta operativa configurada y tener acceso a la carpeta raíz y ambas plantillas. Ejecuta `authorizeControlOpticaProvisioning` desde el editor de Apps Script para conceder/verificar permisos de Drive; después publica una nueva versión de la implementación. Si la carpeta raíz no es privada, el servidor rechazará la operación. No ingreses el correo de almacenamiento en el formulario del cliente ni compartas con él la carpeta.
 
 Una petición `GET` a la URL `/exec` de NUKLEO 360 debe devolver JSON con el estado del servicio. Si devuelve HTML, revisa que `Calendar.gs` no conserve un `doGet` duplicado antiguo, actualiza ambos archivos con las versiones locales y publica una versión nueva en la implementación activa, conservando su URL.
 

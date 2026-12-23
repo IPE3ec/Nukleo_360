@@ -199,19 +199,19 @@ const MODULES = {
       { key: "application", label: "Aplicación", required: true, default: "IPE3 Control Óptico", readOnly: true, hint: "Aplicación fija de esta sección." },
       { key: "customer", label: "Cliente / óptica", required: true },
       { key: "opticaId", label: "ID de la óptica en Control Óptico", required: true, hint: "Identificador usado en sus enlaces, por ejemplo optica_ID_DE_EJEMPLO." },
-      { key: "driveFolderId", label: "Carpeta Drive clínica (URL o ID)", required: true, hint: "Carpeta privada de esta óptica; el Apps Script desplegado debe tener permiso de edición." },
-      { key: "clinicalSpreadsheetId", label: "Hoja de historias clínicas (URL o ID)", required: true },
-      { key: "operationsSpreadsheetId", label: "Hoja de operaciones (URL o ID)", required: true },
+      { key: "driveFolderId", label: "Carpeta Drive clínica (URL o ID)", readOnly: true, hint: "Se completa al crear la base privada de esta óptica." },
+      { key: "clinicalSpreadsheetId", label: "Hoja de historias clínicas (URL o ID)", readOnly: true, hint: "Se completa al crear la base privada de esta óptica." },
+      { key: "operationsSpreadsheetId", label: "Hoja de operaciones (URL o ID)", readOnly: true, hint: "Se completa al crear la base privada de esta óptica." },
       { key: "contactName", label: "Persona de contacto" },
       { key: "email", label: "Correo de acceso / licencia", type: "email", required: true, hint: "Debe coincidir con el correo verificado usado para iniciar sesión en Control Óptico." },
       { key: "phone", label: "Teléfono", type: "tel" },
-      { key: "plan", label: "Plan", type: "select", options: DEVELOPMENT_PLANS.map((plan) => plan.label), required: true },
-      { key: "billingPeriod", label: "Periodo", type: "select", options: ["Mensual", "Anual", "Prueba"], required: true, default: "Anual" },
+      { key: "plan", label: "Plan", type: "select", options: DEVELOPMENT_PLANS.map((plan) => plan.label), required: true, default: "Demo gratuita" },
+      { key: "billingPeriod", label: "Periodo", type: "select", options: ["Mensual", "Anual", "Prueba"], required: true, default: "Prueba" },
       { key: "price", label: "Precio acordado (USD)", type: "number", min: "0", step: "0.01", legacyKey: "annualPrice" },
       { key: "startDate", label: "Inicio de vigencia", type: "date" },
       { key: "endDate", label: "Fin de vigencia", type: "date" },
       { key: "status", label: "Estado de licencia", type: "select", options: ["Prospecto", "Pendiente de pago", "Activa", "Vencida", "Cancelada"], required: true, default: "Prospecto" },
-      { key: "paymentStatus", label: "Estado de pago", type: "select", options: ["Pendiente", "Pagado", "Prueba"], required: true, default: "Pendiente" },
+      { key: "paymentStatus", label: "Estado de pago", type: "select", options: ["Pendiente", "Pagado", "Prueba"], required: true, default: "Prueba" },
       { key: "notes", label: "Notas", type: "textarea", full: true }
     ],
     columns: [
@@ -4542,6 +4542,8 @@ function openModal(record = null, options = {}) {
   const currentModule = MODULES[activeView];
   const isEditing = Boolean(record?.id);
   editingRecordId = isEditing ? record.id : null;
+  const createOpticaBaseButton = document.querySelector("#create-optica-base-button");
+  createOpticaBaseButton.hidden = activeView !== "development" || isEditing || currentRole !== "superadmin";
   document.querySelector("#modal-title").textContent = isEditing ? `Editar ${currentModule.singular}` : `Nuevo ${currentModule.singular}`;
   const visibleFields = currentRole === "usuario"
     ? currentModule.fields.filter((field) => !["code", "amount", "status"].includes(field.key))
@@ -4576,6 +4578,9 @@ function closeModal() {
   modalOverlay.hidden = true;
   document.body.style.overflow = "";
   editingRecordId = null;
+  delete recordForm.dataset.provisionId;
+  const createOpticaBaseButton = document.querySelector("#create-optica-base-button");
+  createOpticaBaseButton.hidden = true;
   recordForm.reset();
 }
 
@@ -4662,7 +4667,19 @@ async function handleSubmit(event) {
       record.salePrice = Math.round(Number(record.distributorPrice) * 1.3 * 100) / 100;
     }
     if (moduleKey === "development") validateDevelopmentLicense(record);
-    const result = await managementRequest("upsert", { module: moduleKey, record });
+    let result;
+    if (moduleKey === "development" && existing?.plan === "Demo gratuita" && record.plan !== "Demo gratuita") {
+      if (record.paymentStatus !== "Pagado") {
+        throw new Error("La base definitiva se crea después de confirmar el pago de la licencia.");
+      }
+      if (!window.confirm("Se copiarán los datos actuales de la demo a una nueva carpeta privada de la óptica. La demo original se conservará. ¿Continuar?")) {
+        return;
+      }
+      result = await managementRequest("convertOpticaDemoToPaidBase", { record });
+      Object.assign(record, result.record || {});
+    } else {
+      result = await managementRequest("upsert", { module: moduleKey, record });
+    }
     const savedRecord = result.record || {
       ...record,
       ...(moduleKey === "quotes" ? { id: record.code || record.id } : {})
@@ -4677,9 +4694,11 @@ async function handleSubmit(event) {
     const warning = Array.isArray(result.notificationErrors) && result.notificationErrors.length
       ? ` Registro guardado, pero: ${result.notificationErrors.join(" ")}`
       : "";
-    const successMessage = moduleKey === "development" && record.plan === "Demo gratuita" && !existing
-      ? `Demo de 10 días activada; vence el ${dateLabel(record.endDate)}.`
-      : existing ? "Cambios guardados." : "Registro guardado.";
+    const successMessage = moduleKey === "development" && existing?.plan === "Demo gratuita" && savedRecord.plan !== "Demo gratuita"
+      ? "Licencia pagada activada. Se copiaron los datos a la base definitiva y se conservó la demo."
+      : moduleKey === "development" && record.plan === "Demo gratuita" && !existing
+        ? `Demo de 10 días activada; vence el ${dateLabel(record.endDate)}.`
+        : existing ? "Cambios guardados." : "Registro guardado.";
     notify(warning || successMessage, Boolean(warning));
     if (moduleKey === "development") void loadOpticaAccessRequests();
   } catch (error) {
@@ -4688,6 +4707,59 @@ async function handleSubmit(event) {
     hideSystemLoading();
     delete recordForm.dataset.saving;
     submitButton.innerHTML = originalButtonContent;
+    submitButton.disabled = false;
+  }
+}
+
+async function createOpticaDemoBase() {
+  if (activeView !== "development" || currentRole !== "superadmin" || editingRecordId) {
+    notify("Solo el superadministrador puede crear una base de demo nueva.", true);
+    return;
+  }
+  if (recordForm.dataset.saving === "true") return;
+  if (!recordForm.reportValidity()) return;
+  if (!window.confirm("Se crearán copias privadas de las plantillas para esta óptica y se activará una demo de 10 días. Al pagar, los datos se copiarán a otra carpeta y la demo se conservará. ¿Continuar?")) {
+    return;
+  }
+  const formValues = Object.fromEntries(new FormData(recordForm).entries());
+  const record = {
+    ...formValues,
+    id: recordForm.dataset.provisionId || newId(),
+    application: "IPE3 Control Óptico",
+  };
+  recordForm.dataset.provisionId = record.id;
+  const button = document.querySelector("#create-optica-base-button");
+  const submitButton = recordForm.querySelector('button[type="submit"]');
+  const originalLabel = button.textContent;
+  const enabledControls = Array.from(recordForm.querySelectorAll("input, select, textarea"))
+    .filter((control) => !control.disabled);
+  recordForm.dataset.saving = "true";
+  button.disabled = true;
+  submitButton.disabled = true;
+  enabledControls.forEach((control) => { control.disabled = true; });
+  button.textContent = "Creando base...";
+  showSystemLoading("Creando base de demo...", "Se copiarán las plantillas privadas y se guardarán sus IDs en la licencia");
+  try {
+    const result = await managementRequest("createOpticaDemoBase", { record });
+    const savedRecord = result.record;
+    if (!savedRecord?.id || !savedRecord.driveFolderId ||
+        !savedRecord.clinicalSpreadsheetId || !savedRecord.operationsSpreadsheetId) {
+      throw new Error("La respuesta no incluyó todos los IDs de la base. Verifica la licencia antes de volver a intentarlo.");
+    }
+    data.development.unshift(savedRecord);
+    closeModal();
+    render(document.querySelector("#record-search")?.value || "");
+    animateRecordRow(savedRecord.id, "is-saved");
+    notify(`Base privada creada. Demo activa hasta el ${dateLabel(savedRecord.endDate)}.`);
+    void loadOpticaAccessRequests();
+  } catch (error) {
+    notify(error.message, true);
+  } finally {
+    hideSystemLoading();
+    delete recordForm.dataset.saving;
+    enabledControls.forEach((control) => { control.disabled = false; });
+    button.textContent = originalLabel;
+    button.disabled = false;
     submitButton.disabled = false;
   }
 }
@@ -5094,6 +5166,9 @@ document.querySelector("#add-button").addEventListener("click", () => {
     render();
   }
   openModal();
+});
+document.querySelector("#create-optica-base-button").addEventListener("click", () => {
+  void createOpticaDemoBase();
 });
 document.querySelector("#export-button").addEventListener("click", exportBackup);
 document.querySelector("#import-button").addEventListener("click", () => document.querySelector("#import-file").click());

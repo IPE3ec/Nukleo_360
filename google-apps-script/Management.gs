@@ -457,6 +457,250 @@ function extractGoogleDriveFolderId_(value) {
   return /^[A-Za-z0-9_-]{10,}$/.test(folderId) ? folderId : "";
 }
 
+function authorizeControlOpticaProvisioning() {
+  const config = getControlOpticaProvisioningConfig_();
+  const parent = DriveApp.getFolderById(config.parentFolderId);
+  const clinicalTemplate = DriveApp.getFileById(config.clinicalTemplateId);
+  const operationsTemplate = DriveApp.getFileById(config.operationsTemplateId);
+  requireControlOpticaStorageOwner_(parent, config.expectedAccount);
+  requireControlOpticaStorageOwner_(clinicalTemplate, config.expectedAccount);
+  requireControlOpticaStorageOwner_(operationsTemplate, config.expectedAccount);
+  requirePrivateControlOpticaFolder_(parent);
+  if (clinicalTemplate.getSharingAccess() !== DriveApp.Access.PRIVATE ||
+      operationsTemplate.getSharingAccess() !== DriveApp.Access.PRIVATE) {
+    throw new Error("Las plantillas maestras deben permanecer privadas.");
+  }
+  return "Acceso a Drive verificado para las plantillas de Control Óptico.";
+}
+
+function getControlOpticaProvisioningConfig_() {
+  const properties = PropertiesService.getScriptProperties();
+  const expectedAccount = String(properties.getProperty("CONTROL_OPTICO_STORAGE_ACCOUNT_EMAIL") || "").trim().toLowerCase();
+  const effectiveAccount = String(Session.getEffectiveUser().getEmail() || "").trim().toLowerCase();
+  const parentFolderId = extractGoogleDriveFolderId_(properties.getProperty("CONTROL_OPTICO_BASE_FOLDER_ID"));
+  const clinicalTemplateId = extractGoogleSpreadsheetId_(properties.getProperty("CONTROL_OPTICO_CLINICAL_TEMPLATE_ID"));
+  const operationsTemplateId = extractGoogleSpreadsheetId_(properties.getProperty("CONTROL_OPTICO_OPERATIONS_TEMPLATE_ID"));
+  if (!expectedAccount || !parentFolderId || !clinicalTemplateId || !operationsTemplateId) {
+    throw new Error("Configura CONTROL_OPTICO_STORAGE_ACCOUNT_EMAIL, CONTROL_OPTICO_BASE_FOLDER_ID, CONTROL_OPTICO_CLINICAL_TEMPLATE_ID y CONTROL_OPTICO_OPERATIONS_TEMPLATE_ID en las propiedades del script.");
+  }
+  if (!effectiveAccount || effectiveAccount !== expectedAccount) {
+    throw new Error("La provisión debe ejecutarse con la cuenta operativa de Google configurada.");
+  }
+  return {
+    parentFolderId: parentFolderId,
+    clinicalTemplateId: clinicalTemplateId,
+    operationsTemplateId: operationsTemplateId,
+    expectedAccount: expectedAccount,
+  };
+}
+
+function createControlOpticaDemoLicense_(input) {
+  const recordInput = Object.assign({}, input || {});
+  const id = String(recordInput.id || "").trim();
+  if (!/^[A-Za-z0-9._-]{1,100}$/.test(id)) throw new Error("El ID de la licencia no es válido.");
+
+  const existingById = getAlmaDevelopmentLicenseFromFirestore_(id);
+  if (existingById) {
+    if (existingById.plan === "Demo gratuita" &&
+        String(existingById.email || "").trim().toLowerCase() === String(recordInput.email || "").trim().toLowerCase() &&
+        existingById.opticaId === String(recordInput.opticaId || "").trim() &&
+        existingById.driveFolderId && existingById.clinicalSpreadsheetId && existingById.operationsSpreadsheetId) {
+      return { success: true, record: existingById, alreadyProvisioned: true };
+    }
+    throw new Error("Ya existe una licencia con este identificador. Actualiza la lista antes de continuar.");
+  }
+
+  const customer = String(recordInput.customer || "").trim();
+  const email = String(recordInput.email || "").trim().toLowerCase();
+  const opticaId = String(recordInput.opticaId || "").trim();
+  if (!customer || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) ||
+      !/^[A-Za-z0-9._-]{1,100}$/.test(opticaId)) {
+    throw new Error("Completa el nombre de la óptica, el correo verificado del cliente y un ID de óptica válido.");
+  }
+  recordInput.email = email;
+  recordInput.opticaId = opticaId;
+  const duplicates = listAlmaDevelopmentLicensesFromFirestore_().some(function (license) {
+    return String(license.application || "").trim() === "IPE3 Control Óptico" &&
+      (String(license.email || "").trim().toLowerCase() === email ||
+       String(license.opticaId || "").trim() === opticaId);
+  });
+  if (duplicates) throw new Error("Ya existe una licencia de Control Óptico con ese correo o ID de óptica.");
+
+  const config = getControlOpticaProvisioningConfig_();
+  const parent = DriveApp.getFolderById(config.parentFolderId);
+  requireControlOpticaStorageOwner_(parent, config.expectedAccount);
+  requirePrivateControlOpticaFolder_(parent);
+  const folder = getOrCreateControlOpticaBaseFolder_(parent, "DEMO", opticaId, customer, config.expectedAccount);
+  const clinicalTemplate = DriveApp.getFileById(config.clinicalTemplateId);
+  const operationsTemplate = DriveApp.getFileById(config.operationsTemplateId);
+  requireControlOpticaStorageOwner_(clinicalTemplate, config.expectedAccount);
+  requireControlOpticaStorageOwner_(operationsTemplate, config.expectedAccount);
+  const clinicalCopy = copyControlOpticaSpreadsheet_(clinicalTemplate, folder, opticaId, "DEMO", "Historias clínicas");
+  const operationsCopy = copyControlOpticaSpreadsheet_(operationsTemplate, folder, opticaId, "DEMO", "Operaciones");
+  const startDate = Utilities.formatDate(new Date(), Session.getScriptTimeZone(), "yyyy-MM-dd");
+  const endDate = addControlOpticaCalendarDays_(startDate, 9);
+  const record = normalizeAlmaManagementRecord_("development", Object.assign(recordInput, {
+    id: id,
+    application: "IPE3 Control Óptico",
+    plan: "Demo gratuita",
+    billingPeriod: "Prueba",
+    price: 0,
+    startDate: startDate,
+    endDate: endDate,
+    status: "Activa",
+    paymentStatus: "Prueba",
+    driveFolderId: "https://drive.google.com/drive/folders/" + folder.getId(),
+    clinicalSpreadsheetId: "https://docs.google.com/spreadsheets/d/" + clinicalCopy.getId() + "/edit",
+    operationsSpreadsheetId: "https://docs.google.com/spreadsheets/d/" + operationsCopy.getId() + "/edit",
+  }));
+  upsertAlmaManagementRecord_("development", record);
+  return { success: true, record: record };
+}
+
+function convertControlOpticaDemoToPaidBase_(input) {
+  const recordInput = Object.assign({}, input || {});
+  const id = String(recordInput.id || "").trim();
+  if (!/^[A-Za-z0-9._-]{1,100}$/.test(id)) throw new Error("El ID de la licencia no es válido.");
+  const existing = getAlmaDevelopmentLicenseFromFirestore_(id);
+  if (!existing) throw new Error("No se encontró la licencia demo que se desea convertir.");
+  if (existing.plan !== "Demo gratuita") {
+    if (existing.paymentStatus === "Pagado" &&
+        String(existing.email || "").trim().toLowerCase() === String(recordInput.email || "").trim().toLowerCase() &&
+        existing.opticaId === String(recordInput.opticaId || "").trim() &&
+        existing.plan === recordInput.plan && recordInput.paymentStatus === "Pagado" &&
+        existing.driveFolderId &&
+        existing.clinicalSpreadsheetId && existing.operationsSpreadsheetId) {
+      return { success: true, record: existing, alreadyProvisioned: true };
+    }
+    throw new Error("La licencia indicada no tiene una demo válida para convertir.");
+  }
+  if (String(recordInput.email || "").trim().toLowerCase() !== String(existing.email || "").trim().toLowerCase() ||
+      String(recordInput.opticaId || "").trim() !== String(existing.opticaId || "").trim()) {
+    throw new Error("El correo o el ID de la óptica no coincide con la licencia demo.");
+  }
+  if (!recordInput.plan || recordInput.plan === "Demo gratuita" ||
+      recordInput.paymentStatus !== "Pagado" || recordInput.status !== "Activa") {
+    throw new Error("Confirma el pago y selecciona un plan pagado activo antes de copiar la base.");
+  }
+  recordInput.email = String(recordInput.email || "").trim().toLowerCase();
+
+  const config = getControlOpticaProvisioningConfig_();
+  const parent = DriveApp.getFolderById(config.parentFolderId);
+  requireControlOpticaStorageOwner_(parent, config.expectedAccount);
+  requirePrivateControlOpticaFolder_(parent);
+  const demoFolderId = extractGoogleDriveFolderId_(existing.driveFolderId);
+  if (!demoFolderId) throw new Error("La carpeta privada de la demo no es válida.");
+  const demoFolder = DriveApp.getFolderById(demoFolderId);
+  requireControlOpticaStorageOwner_(demoFolder, config.expectedAccount);
+  requirePrivateControlOpticaFolder_(demoFolder);
+  const targetFolder = getOrCreateControlOpticaBaseFolder_(parent, "PAGADA", existing.opticaId, recordInput.customer || existing.customer, config.expectedAccount);
+  const clinicalSourceId = extractGoogleSpreadsheetId_(existing.clinicalSpreadsheetId);
+  const operationsSourceId = extractGoogleSpreadsheetId_(existing.operationsSpreadsheetId);
+  if (!clinicalSourceId || !operationsSourceId) throw new Error("Los IDs de las hojas de demo no son válidos.");
+  const clinicalSource = DriveApp.getFileById(clinicalSourceId);
+  const operationsSource = DriveApp.getFileById(operationsSourceId);
+  requireControlOpticaStorageOwner_(clinicalSource, config.expectedAccount);
+  requireControlOpticaStorageOwner_(operationsSource, config.expectedAccount);
+  requireControlOpticaFileInFolder_(clinicalSource, demoFolder);
+  requireControlOpticaFileInFolder_(operationsSource, demoFolder);
+  const clinicalCopy = copyControlOpticaSpreadsheet_(clinicalSource, targetFolder, existing.opticaId, "PAGADA", "Historias clínicas");
+  const operationsCopy = copyControlOpticaSpreadsheet_(operationsSource, targetFolder, existing.opticaId, "PAGADA", "Operaciones");
+  const record = normalizeAlmaManagementRecord_("development", Object.assign(recordInput, {
+    id: existing.id,
+    application: "IPE3 Control Óptico",
+    paymentStatus: "Pagado",
+    status: "Activa",
+    driveFolderId: "https://drive.google.com/drive/folders/" + targetFolder.getId(),
+    clinicalSpreadsheetId: "https://docs.google.com/spreadsheets/d/" + clinicalCopy.getId() + "/edit",
+    operationsSpreadsheetId: "https://docs.google.com/spreadsheets/d/" + operationsCopy.getId() + "/edit",
+    createdAt: existing.createdAt,
+  }));
+  if (record.plan === "Demo gratuita") throw new Error("Selecciona un plan pagado antes de convertir la demo.");
+  upsertAlmaManagementRecord_("development", record);
+  return { success: true, record: record };
+}
+
+function getOrCreateControlOpticaBaseFolder_(parent, kind, opticaId, customer, expectedAccount) {
+  const marker = "NUKLEO360|CONTROL_OPTICO|" + kind + "|" + opticaId;
+  const folderName = kind + " - " + opticaId + " - " +
+    String(customer || "Optica").replace(/[^\w.-]+/g, "_").slice(0, 50);
+  const matches = parent.getFoldersByName(folderName);
+  if (matches.hasNext()) {
+    const folder = matches.next();
+    if (matches.hasNext() || folder.getDescription() !== marker) {
+      throw new Error("Hay una carpeta con el mismo nombre que no pertenece a este flujo. No se modificó.");
+    }
+    requireControlOpticaStorageOwner_(folder, expectedAccount);
+    requirePrivateControlOpticaFolder_(folder);
+    return folder;
+  }
+  const folder = parent.createFolder(folderName);
+  folder.setDescription(marker);
+  requireControlOpticaStorageOwner_(folder, expectedAccount);
+  requirePrivateControlOpticaFolder_(folder);
+  return folder;
+}
+
+function copyControlOpticaSpreadsheet_(source, destination, opticaId, kind, label) {
+  if (source.getMimeType() !== MimeType.GOOGLE_SHEETS) {
+    throw new Error("La plantilla " + label + " no es una hoja de cálculo de Google.");
+  }
+  if (source.getSharingAccess() !== DriveApp.Access.PRIVATE) {
+    throw new Error("La hoja fuente de " + label + " no está privada; se canceló la copia.");
+  }
+  const marker = "NUKLEO360|CONTROL_OPTICO|" + kind + "|" + opticaId + "|" + label;
+  const name = label + " - " + kind + " - " + opticaId;
+  const matches = destination.getFilesByName(name);
+  let copy;
+  if (matches.hasNext()) {
+    copy = matches.next();
+    if (matches.hasNext() ||
+        (copy.getDescription() && copy.getDescription() !== marker)) {
+      throw new Error("Hay un archivo con el mismo nombre que no pertenece a este flujo. No se modificó.");
+    }
+    if (!copy.getDescription()) copy.setDescription(marker);
+  } else {
+    copy = source.makeCopy(name, destination);
+    copy.setDescription(marker);
+  }
+  requirePrivateControlOpticaFolder_(destination);
+  if (copy.getSharingAccess() !== DriveApp.Access.PRIVATE) {
+    throw new Error("La copia de " + label + " no quedó privada. Revisa los permisos de la carpeta operativa.");
+  }
+  return copy;
+}
+
+function requirePrivateControlOpticaFolder_(folder) {
+  if (folder.getSharingAccess() !== DriveApp.Access.PRIVATE) {
+    throw new Error("La carpeta operativa debe ser privada para guardar información de ópticas.");
+  }
+}
+
+function requireControlOpticaStorageOwner_(item, expectedAccount) {
+  const owner = item.getOwner();
+  if (!owner || String(owner.getEmail() || "").trim().toLowerCase() !== expectedAccount) {
+    throw new Error("La carpeta, plantilla o base no pertenece a la cuenta operativa configurada.");
+  }
+}
+
+function requireControlOpticaFileInFolder_(file, folder) {
+  if (file.getSharingAccess() !== DriveApp.Access.PRIVATE) {
+    throw new Error("Una hoja de la demo tiene permisos externos; se canceló la copia.");
+  }
+  const parents = file.getParents();
+  let found = false;
+  while (parents.hasNext()) {
+    if (parents.next().getId() === folder.getId()) found = true;
+  }
+  if (!found) throw new Error("Una hoja de la demo no está dentro de su carpeta registrada; se canceló la copia.");
+}
+
+function addControlOpticaCalendarDays_(dateString, days) {
+  const date = new Date(dateString + "T12:00:00Z");
+  date.setUTCDate(date.getUTCDate() + days);
+  return date.toISOString().slice(0, 10);
+}
+
 function matchesControlOpticoSecret_(supplied, expected) {
   if (supplied.length !== expected.length) return false;
   let difference = 0;
@@ -654,6 +898,18 @@ function handleAlmaManagementRequest_(data) {
   lock.waitLock(10000);
   let locked = true;
   try {
+    if (action === "createOpticaDemoBase") {
+      requireAlmaSuperadmin_(identity);
+      const result = createControlOpticaDemoLicense_(data.record);
+      logAlmaManagementAction_(identity, action, "development", result.record.id);
+      return result;
+    }
+    if (action === "convertOpticaDemoToPaidBase") {
+      requireAlmaSuperadmin_(identity);
+      const result = convertControlOpticaDemoToPaidBase_(data.record);
+      logAlmaManagementAction_(identity, action, "development", result.record.id);
+      return result;
+    }
     if (action === "googleContactsSync") {
       requireAlmaManagementAdmin_(identity);
       const result = syncAlmaGoogleContacts_(data.accountEmail);
@@ -667,6 +923,10 @@ function handleAlmaManagementRequest_(data) {
       if (role === "tecnico" && ["projects", "tasks", "equipment"].indexOf(data.module) < 0) throw new Error("El perfil técnico no puede modificar este módulo.");
       const record = normalizeAlmaManagementRecord_(data.module, data.record);
       const previous = getAlmaExistingRecordForNotification_(data.module, record.id || record.code);
+      if (data.module === "development" && previous &&
+          previous.plan === "Demo gratuita" && record.plan !== "Demo gratuita") {
+        throw new Error("Para conservar la demo y copiar sus datos, usa la acción de convertir a licencia pagada.");
+      }
       if (role === "usuario") {
         const existingQuote = readAlmaQuotes_(getAlmaManagementSpreadsheet_()).some(function (quote) {
           return quote.id === record.id || quote.code === record.code;

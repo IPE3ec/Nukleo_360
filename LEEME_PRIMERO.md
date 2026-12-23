@@ -39,16 +39,33 @@ El manual técnico, incluidas las rutas de datos y los límites de seguridad, ap
 
 ## Bitácora de cambios confirmados
 
+### 23 de diciembre de 2026 · Creación y conversión de bases de ópticas
+
+- En **Desarrollo**, el superadministrador dispone del botón **Crear base de demo**. Crea una carpeta privada por óptica, copia las plantillas clínica y operativa, genera sus URLs/IDs, completa la licencia e inicia la demo de 10 días.
+- Cuando se confirma el pago y se guarda el plan pagado, el backend copia los datos actuales de la demo a una nueva carpeta privada, actualiza la licencia y conserva la demo original.
+- Este flujo usa Google Sheets y el Apps Script central de NUKLEO; no crea una base SQL ni un proyecto Apps Script separado por óptica. El cliente no recibe el correo operativo ni acceso directo a las hojas.
+- El código está en el repositorio local, pero aún no está desplegado. Requiere configurar `CONTROL_OPTICO_STORAGE_ACCOUNT_EMAIL`, `CONTROL_OPTICO_BASE_FOLDER_ID`, `CONTROL_OPTICO_CLINICAL_TEMPLATE_ID` y `CONTROL_OPTICO_OPERATIONS_TEMPLATE_ID`; ejecutar `authorizeControlOpticaProvisioning` y desplegar la nueva versión.
+- Las 14 pruebas de licencias y aprovisionamiento pasan. Aún falta la prueba integral con una óptica QA y carpetas/hojas aisladas; no usar datos reales de pacientes para esa validación.
+
 ### 23 de diciembre de 2026 · Datos de licencia protegidos
 
 - En el formulario de Desarrollo, la aplicación queda fija en **IPE3 Control Óptico**; el frontend la impone y Apps Script rechaza otra aplicación.
 - Al preparar la licencia desde una solicitud, cliente, responsable, correo verificado y teléfono se completan con los datos recibidos y quedan de solo lectura.
-- El correo no se genera: es la cuenta verificada del cliente. Las URLs reales de Drive, hojas y Apps Script solo se obtendrán cuando se implemente la provisión OAuth bajo la cuenta Google de la óptica; no se crean ni se simulan en este cambio.
+- El correo no se genera: es la cuenta verificada del cliente. Las URLs/IDs de carpeta y hojas se completan en el servidor al crear la base privada; no se muestran ni se solicitan las credenciales de la cuenta operativa.
+
+### 23 de diciembre de 2026 · Cuenta operativa separada para plantillas
+
+- El cliente se registra e inicia sesión en la PWA de Control Óptico con su propio correo verificado; ese correo identifica su acceso y su licencia.
+- Las plantillas se alojan y administran desde la cuenta Google operativa de IPE3, separada del correo de acceso del cliente y no visible para este.
+- El cliente consultará la información de su óptica desde la PWA de Control Óptico. La asociación entre licencia y hojas debe resolverse en el backend, sin pedirle al cliente el correo técnico de almacenamiento.
+- En **Desarrollo → Nuevo licencia**, el superadministrador puede usar **Crear base de demo**. El backend copia las plantillas clínica y operativa a una carpeta privada por óptica, inicia la demo de 10 días y guarda las URLs/IDs en la licencia.
+- Al registrar una licencia pagada desde una demo, el backend copia las hojas con los datos actuales a una carpeta privada definitiva y conserva intacta la carpeta de demo. El correo técnico de almacenamiento no se comparte con el cliente.
+- La automatización está preparada en el código local, pero no desplegada. Requiere configurar las propiedades de Apps Script, comprobar la cuenta ejecutora y autorizar acceso a Drive antes de probar con una óptica QA.
 
 ### 22 de diciembre de 2026 · Licencias demo y renovación
 
 - En el código fuente de NUKLEO se preparó la demo de 10 días, el bloqueo al vencer, el registro de planes mensuales/anuales y el guardado del perfil de la óptica al registrarse.
-- El inicio de la demo ocurre al activar la licencia con carpeta y hojas privadas ya configuradas; no empieza automáticamente al registrarse mientras la provisión OAuth siga pendiente.
+- En ese estado anterior, la demo iniciaba al activar la licencia con carpeta y hojas privadas; el registro por sí solo no la iniciaba.
 - Se añadieron pruebas locales para demo vigente/vencida, duración inválida, compatibilidad de licencias anuales previas, precio mensual y registro del perfil. Esta versión aún no está desplegada en Apps Script ni en Render.
 
 ### 22 de diciembre de 2026 · Puesta en marcha controlada
@@ -84,8 +101,8 @@ El estado puede cambiar; vuelve a comprobarlo antes de depender de un servicio. 
 
 ## Pendientes
 
-1. Sincronizar/desplegar el código actualizado de Apps Script y Render; comprobar la demo y su bloqueo con una óptica QA, sin datos reales de pacientes.
-2. Implementar consentimiento OAuth y aprovisionamiento idempotente de carpeta, hojas privadas y Apps Script bajo la cuenta Google de cada óptica; se requiere configurar el cliente OAuth y habilitar las APIs correspondientes.
+1. Configurar las cuatro propiedades de aprovisionamiento en Apps Script, ejecutar `authorizeControlOpticaProvisioning` y desplegar la nueva versión de NUKLEO.
+2. Validar creación de demo, bloqueo por vencimiento y copia pagada con una óptica QA y hojas aisladas; comprobar que la demo permanece intacta y que no hay permisos compartidos con el cliente.
 3. Completar pruebas de renovación pagada y periodo de cortesía con una cuenta QA y hojas aisladas.
 4. Confirmar las propiedades de Firebase y Control Óptico, la identidad de ejecución de Apps Script y los permisos de edición de las hojas privadas correspondientes.
 5. Resolver el arranque autónomo del Realme desde Termux/Android sin depender de un PC y un cable USB.
