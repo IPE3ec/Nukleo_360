@@ -48,6 +48,16 @@ El manual técnico, incluidas las rutas de datos y los límites de seguridad, ap
 
 ## Bitácora de cambios confirmados
 
+### 23 de diciembre de 2026 · Solicitudes y provisión de licencias
+
+- Se confirmó el flujo extremo a extremo de solicitudes: una cuenta registrada y verificada en Firebase de Control Óptico envía `registerOpticaProfile`, NUKLEO 360 registra la solicitud y genera una notificación visible en **Desarrollo → Solicitudes nuevas de óptica**.
+- La solicitud `trabajocasa590@gmail.com` apareció en NUKLEO con el perfil recibido y puede prepararse como demo; la pantalla de Control Óptico muestra correctamente **Acceso pendiente** hasta la aprobación.
+- El proyecto central de NUKLEO/ALMA fue actualizado y desplegado con soporte de `registerOpticaProfile` y el esquema ampliado de solicitudes con `optica_name` y `phone`.
+- Se inició en el repositorio la implementación de aprovisionamiento de recursos: una acción autorizada para superadministradores crea una carpeta por óptica y copia las plantillas de historias clínicas y operaciones, devuelve sus IDs y genera un `opticaId` si no se indicó. El frontend incorpora el control de aprovisionamiento.
+- Esta implementación todavía no está operativa hasta configurar las propiedades `CONTROL_OPTICO_PROVISION_ROOT_FOLDER_ID`, `CONTROL_OPTICO_CLINICAL_TEMPLATE_ID` y `CONTROL_OPTICO_OPERATIONS_TEMPLATE_ID`, desplegar la versión correspondiente y verificar permisos.
+- Los recursos oficiales de Óptica GM están separados de las copias internas usadas para organización: carpeta Drive `13OB0x0GfNKedRqIBTRahwe6lglfqpFo8`, hoja clínica `1CtMlaYFcPHPyGTtl4UlxRR4wyFVRECfLDziUs57ELqE` y hoja operativa `1XiRLokidyUh-mSG5VtOmO3JkuB_cAQh2T2ehu5Hoj30`. Las copias creadas bajo el Drive administrativo no deben registrarse como recursos oficiales de Óptica GM.
+- El aprovisionamiento automático de correo/Google Workspace, proyecto Apps Script por óptica y migración definitiva de datos de prueba no está implementado todavía.
+
 ### 23 de diciembre de 2026 · Datos de licencia protegidos
 
 - En el formulario de Desarrollo, la aplicación queda fija en **IPE3 Control Óptico**; el frontend la impone y Apps Script rechaza otra aplicación.
@@ -104,14 +114,17 @@ El estado puede cambiar; vuelve a comprobarlo antes de depender de un servicio. 
 
 ## Pendientes
 
-1. Sincronizar/desplegar el código actualizado de Apps Script y Render; comprobar la demo y su bloqueo con una óptica QA, sin datos reales de pacientes.
-2. Implementar consentimiento OAuth y aprovisionamiento idempotente de identidad/correo operativo, carpeta, hojas privadas y Apps Script para la licencia pagada; definir bajo qué cuenta se crean los recursos, configurar el cliente OAuth y habilitar las APIs correspondientes.
-3. Completar pruebas de renovación pagada y periodo de cortesía con una cuenta QA y hojas aisladas.
-4. Confirmar las propiedades de Firebase y Control Óptico, la identidad de ejecución de Apps Script y los permisos de edición de las hojas privadas correspondientes.
-5. Resolver el arranque autónomo del Realme desde Termux/Android sin depender de un PC y un cable USB.
-6. Ollama sigue sin instalarse en Android/Termux y el agente local correspondiente no está operativo.
-7. Mantener WhatsApp Cloud API fuera del número comercial hasta completar pruebas, configuración, consentimiento y políticas de baja.
-8. Sincronizar la copia local de `~/server-projects/Nukleo_360` cuando se quiera que la PWA servida directamente por el Realme incorpore esta versión de GitHub.
+1. Configurar y desplegar las propiedades `CONTROL_OPTICO_PROVISION_ROOT_FOLDER_ID`, `CONTROL_OPTICO_CLINICAL_TEMPLATE_ID` y `CONTROL_OPTICO_OPERATIONS_TEMPLATE_ID`; probar con una óptica QA sin datos reales de pacientes.
+2. Revisar permisos de la cuenta ejecutora de Apps Script sobre la carpeta raíz, plantillas y hojas creadas; una copia parcial debe poder detectarse y reanudarse sin duplicados.
+3. Completar el aprovisionamiento automático de correo/Google Workspace, proyecto Apps Script por óptica y permisos bajo una cuenta administrativa autorizada.
+4. Implementar migración de datos de prueba a recursos definitivos con vista previa, confirmación, registro de auditoría y reglas de conflicto/no sobrescritura.
+5. Completar pruebas de renovación pagada y periodo de cortesía con una cuenta QA y hojas aisladas.
+6. Confirmar las propiedades de Firebase y Control Óptico, la identidad de ejecución de Apps Script y los permisos de edición de las hojas privadas correspondientes.
+7. Rotar los secretos y claves que hayan quedado expuestos en chat/capturas y actualizar ambos proyectos sin publicar los valores.
+8. Resolver el arranque autónomo del Realme desde Termux/Android sin depender de un PC y un cable USB.
+9. Ollama sigue sin instalarse en Android/Termux y el agente local correspondiente no está operativo.
+10. Mantener WhatsApp Cloud API fuera del número comercial hasta completar pruebas, configuración, consentimiento y políticas de baja.
+11. Sincronizar la copia local de `~/server-projects/Nukleo_360` cuando se quiera que la PWA servida directamente por el Realme incorpore esta versión de GitHub.
 
 ## Actualizar este documento
 
