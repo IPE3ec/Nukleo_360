@@ -52,7 +52,18 @@ El manual técnico, incluidas las rutas de datos y los límites de seguridad, ap
 
 - En el formulario de Desarrollo, la aplicación queda fija en **IPE3 Control Óptico**; el frontend la impone y Apps Script rechaza otra aplicación.
 - Al preparar la licencia desde una solicitud, cliente, responsable, correo verificado y teléfono se completan con los datos recibidos y quedan de solo lectura.
-- El correo no se genera: es la cuenta verificada del cliente. Las URLs reales de Drive, hojas y Apps Script solo se obtendrán cuando se implemente la provisión OAuth bajo la cuenta Google de la óptica; no se crean ni se simulan en este cambio.
+- El flujo actual mantiene el correo recibido como la cuenta verificada del cliente y no crea ni simula recursos privados en este cambio. El flujo objetivo distingue la prueba de 10 días de la provisión definitiva: al aprobar una licencia pagada, NUKLEO 360 deberá crear o vincular la identidad/correo operativo de la óptica, su carpeta privada de Drive y las plantillas definitivas de historias clínicas y operaciones, y migrar los datos de prueba previamente validados.
+
+#### Flujo objetivo de licencias de Control Óptico
+
+1. NUKLEO 360 aprueba y administra las licencias de IPE3 Control Óptico.
+2. Una óptica nueva puede iniciar una prueba gratuita de 10 días usando recursos de plantilla.
+3. Al aprobarse el cambio a una licencia pagada, NUKLEO 360 debe provisionar o vincular la identidad/correo operativo de la óptica, una carpeta Drive privada y las plantillas definitivas de historias clínicas y operaciones.
+4. Los datos creados durante la prueba deben migrarse a los recursos definitivos después de verificar su integridad y autorización.
+5. En el formulario **Nuevo licencia**, deben precargarse los datos registrados por la óptica y completarse mediante la provisión el ID de óptica, la carpeta Drive y las URLs/IDs de las hojas clínica y operativa.
+6. Un botón de despliegue/provisión debe validar recursos y permisos, configurar la licencia y habilitar el acceso autorizado de la óptica a IPE3 Control Óptico.
+
+Este flujo objetivo todavía requiere definir el proveedor de identidad y el mecanismo OAuth/Google Workspace, implementar la provisión y la migración, y desplegarlo antes de considerarlo operativo.
 
 ### 22 de diciembre de 2026 · Licencias demo y renovación
 
@@ -94,7 +105,7 @@ El estado puede cambiar; vuelve a comprobarlo antes de depender de un servicio. 
 ## Pendientes
 
 1. Sincronizar/desplegar el código actualizado de Apps Script y Render; comprobar la demo y su bloqueo con una óptica QA, sin datos reales de pacientes.
-2. Implementar consentimiento OAuth y aprovisionamiento idempotente de carpeta, hojas privadas y Apps Script bajo la cuenta Google de cada óptica; se requiere configurar el cliente OAuth y habilitar las APIs correspondientes.
+2. Implementar consentimiento OAuth y aprovisionamiento idempotente de identidad/correo operativo, carpeta, hojas privadas y Apps Script para la licencia pagada; definir bajo qué cuenta se crean los recursos, configurar el cliente OAuth y habilitar las APIs correspondientes.
 3. Completar pruebas de renovación pagada y periodo de cortesía con una cuenta QA y hojas aisladas.
 4. Confirmar las propiedades de Firebase y Control Óptico, la identidad de ejecución de Apps Script y los permisos de edición de las hojas privadas correspondientes.
 5. Resolver el arranque autónomo del Realme desde Termux/Android sin depender de un PC y un cable USB.
