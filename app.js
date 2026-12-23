@@ -4567,6 +4567,18 @@ function openModal(record = null, options = {}) {
     const hint = field.hint || (readOnly ? "Dato tomado de la solicitud verificada; no editable aquí." : "");
     return `<div class="form-field ${field.full ? "full-width" : ""}"><label for="${id}">${escapeHtml(field.label)}${field.required ? " *" : ""}</label>${control}${hint ? `<small class="field-hint">${escapeHtml(hint)}</small>` : ""}</div>`;
   }).join("");
+  if (activeView === "development") {
+    formFields.insertAdjacentHTML("beforeend", `
+      <section class="development-provision-panel full-width" aria-labelledby="development-provision-title">
+        <h3 id="development-provision-title">Aprovisionamiento de recursos</h3>
+        <p>Este control valida y normaliza los recursos registrados. La creación automática de correo, carpeta y plantillas requiere el backend/OAuth autorizado y aún no está conectado.</p>
+        <div class="development-provision-actions">
+          <button class="button button-quiet" type="button" data-action="validate-license-resources">Validar y normalizar recursos</button>
+        </div>
+        <output id="development-provision-status" class="field-hint" aria-live="polite">Estado: pendiente de validación.</output>
+      </section>
+    `);
+  }
   modalOverlay.hidden = false;
   document.body.style.overflow = "hidden";
   formFields.querySelector("input, select, textarea")?.focus();
@@ -4581,6 +4593,35 @@ function closeModal() {
 
 function newId() {
   return typeof crypto.randomUUID === "function" ? crypto.randomUUID() : `${Date.now()}-${Math.random().toString(16).slice(2)}`;
+}
+
+function extractGoogleResourceId(value) {
+  const text = String(value || "").trim();
+  if (!text) return "";
+  const folderMatch = text.match(/\/folders\/([a-zA-Z0-9_-]+)/);
+  if (folderMatch) return folderMatch[1];
+  const fileMatch = text.match(/\/(?:d|spreadsheets\/d)\/([a-zA-Z0-9_-]+)/);
+  if (fileMatch) return fileMatch[1];
+  return /^[a-zA-Z0-9_-]{20,}$/.test(text) ? text : "";
+}
+
+function validateLicenseResources() {
+  const fields = ["driveFolderId", "clinicalSpreadsheetId", "operationsSpreadsheetId"];
+  const missing = [];
+  fields.forEach((key) => {
+    const input = document.querySelector(`#field-${key}`);
+    const id = extractGoogleResourceId(input?.value);
+    if (!id) missing.push(key);
+    else if (input) input.value = id;
+  });
+  const status = document.querySelector("#development-provision-status");
+  if (missing.length) {
+    if (status) status.textContent = "Estado: faltan o tienen formato inválido la carpeta o las hojas. No se activa el acceso.";
+    notify("Completa IDs/URLs válidos de Drive y ambas hojas.", true);
+    return;
+  }
+  if (status) status.textContent = "Estado: recursos válidos y normalizados. Pendiente de aprovisionamiento automático y permisos.";
+  notify("IDs de recursos validados y normalizados.");
 }
 
 function validateDevelopmentLicense(record) {
@@ -4868,6 +4909,7 @@ content.addEventListener("click", (event) => {
   if (target.dataset.action === "print-quote") printQuoteAsPdf();
   if (target.dataset.action === "refresh-access-requests") void loadAccessRequests();
   if (target.dataset.action === "refresh-optica-requests") void loadOpticaAccessRequests();
+  if (target.dataset.action === "validate-license-resources") validateLicenseResources();
   if (target.dataset.action === "prepare-optica-license" && currentRole === "superadmin") {
     const request = opticaAccessRequests.find((item) =>
       String(item.email || "").toLowerCase() === String(target.dataset.email || "").toLowerCase()
