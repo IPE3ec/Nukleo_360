@@ -229,11 +229,12 @@ const NAV_LABELS = {
   ...Object.fromEntries(Object.entries(MODULES).map(([key, value]) => [key, value.label]))
 };
 const ROLE_VIEWS = {
-  superadmin: ["tasks", "calendar", "clients", "quotes", "quote-builder", "development", "documents", "equipment", "expenses", "read-first", "products", "projects", "dashboard", "servers", "users"],
-  admin: ["tasks", "calendar", "clients", "quotes", "quote-builder", "documents", "equipment", "expenses", "read-first", "products", "projects", "dashboard"],
-  tecnico: ["tasks", "calendar", "equipment", "read-first", "projects", "dashboard"],
-  usuario: ["quotes", "read-first", "dashboard"],
+  superadmin: ["dashboard", "users", "calendar", "documents", "clients", "quotes", "quote-builder", "projects", "tasks", "expenses", "equipment", "products", "development", "servers"],
+  admin: ["dashboard", "calendar", "documents", "clients", "quotes", "quote-builder", "projects", "tasks", "expenses", "equipment", "products"],
+  tecnico: ["dashboard", "calendar", "projects", "tasks", "equipment"],
+  usuario: ["dashboard", "quotes"],
 };
+Object.values(ROLE_VIEWS).forEach((views) => views.push("read-first"));
 const ROLE_LABELS = {
   superadmin: "Superadministrador",
   admin: "Administrador",
