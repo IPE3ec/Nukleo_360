@@ -297,6 +297,7 @@ const sidebar = document.querySelector("#sidebar");
 const notificationOverlay = document.querySelector("#notification-overlay");
 let activeView = "dashboard";
 let readFirstDocument = "";
+let readFirstManual = "";
 let readFirstDocumentLoading = false;
 let readFirstDocumentError = "";
 let currentRole = "";
@@ -4038,75 +4039,120 @@ function formatFileSize(bytes) {
 }
 
 function formatReadFirstInline(text) {
-  return escapeHtml(text).replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>").replace(/`([^`]+)`/g, "<code>$1</code>");
+  const escaped = escapeHtml(text)
+    .replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>")
+    .replace(/`([^`]+)`/g, "<code>$1</code>");
+  return escaped.replace(/\[([^\]]+)\]\((https?:\/\/[^\s)]+|\.{1,2}\/[^\s)]+|#[^\s)]+)\)/gi, (match, label, href) => {
+    const external = /^https?:\/\//i.test(href);
+    return `<a href="${href}"${external ? ' target="_blank" rel="noopener noreferrer"' : ""}>${label}</a>`;
+  });
 }
 
-function renderReadFirstMarkdown(markdown) {
+function renderReadFirstMarkdown(markdown, prefix) {
   const blocks = [];
+  const headings = [];
+  const slugCounts = new Map();
   let listTag = "";
   let listItems = [];
   let paragraphLines = [];
+  let quoteLines = [];
+  let codeLines = null;
   const flushList = () => {
     if (!listTag) return;
     blocks.push(`<${listTag}>${listItems.map((item) => `<li>${formatReadFirstInline(item)}</li>`).join("")}</${listTag}>`);
-    listTag = "";
-    listItems = [];
+    listTag = ""; listItems = [];
   };
   const flushParagraph = () => {
     if (!paragraphLines.length) return;
     blocks.push(`<p>${paragraphLines.map(formatReadFirstInline).join(" ")}</p>`);
     paragraphLines = [];
   };
+  const flushQuote = () => {
+    if (!quoteLines.length) return;
+    blocks.push(`<blockquote>${quoteLines.map((line) => `<p>${formatReadFirstInline(line)}</p>`).join("")}</blockquote>`);
+    quoteLines = [];
+  };
   for (const line of markdown.split(/\r?\n/)) {
+    if (codeLines) {
+      if (/^\s*```/.test(line)) {
+        blocks.push(`<pre><code>${escapeHtml(codeLines.join("\n"))}</code></pre>`);
+        codeLines = null;
+      } else codeLines.push(line);
+      continue;
+    }
+    const fence = /^\s*```/.exec(line);
     const heading = /^(#{1,6})\s+(.+)$/.exec(line);
     const bullet = /^\s*[-*]\s+(.+)$/.exec(line);
     const ordered = /^\s*\d+[.)]\s+(.+)$/.exec(line);
-    if (!line.trim()) { flushList(); flushParagraph(); }
+    const quote = /^\s*>\s?(.*)$/.exec(line);
+    if (fence) { flushList(); flushParagraph(); flushQuote(); codeLines = []; }
+    else if (!line.trim()) { flushList(); flushParagraph(); flushQuote(); }
     else if (heading) {
-      flushList(); flushParagraph();
+      flushList(); flushParagraph(); flushQuote();
+      const title = heading[2];
+      const base = title.toLocaleLowerCase("es").normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "seccion";
+      const count = (slugCounts.get(base) || 0) + 1;
+      slugCounts.set(base, count);
+      const id = `${prefix}-${base}${count > 1 ? `-${count}` : ""}`;
       const level = Math.min(4, heading[1].length + 1);
-      blocks.push(`<h${level}>${formatReadFirstInline(heading[2])}</h${level}>`);
-    } else if (bullet || ordered) {
-      flushParagraph();
+      blocks.push(`<h${level} id="${id}">${formatReadFirstInline(title)}</h${level}>`);
+      if (heading[1].length > 1) headings.push({ id, title });
+    } else if (quote) { flushList(); flushParagraph(); quoteLines.push(quote[1]); }
+    else if (/^\s*(?:---+|\*\*\*+)\s*$/.test(line)) { flushList(); flushParagraph(); flushQuote(); blocks.push("<hr>"); }
+    else if (bullet || ordered) {
+      flushParagraph(); flushQuote();
       const tag = bullet ? "ul" : "ol";
       if (listTag && listTag !== tag) flushList();
       listTag = tag;
       listItems.push((bullet || ordered)[1]);
-    } else { flushList(); paragraphLines.push(line.trim()); }
+    } else { flushList(); flushQuote(); paragraphLines.push(line.trim()); }
   }
-  flushList(); flushParagraph();
-  return blocks.join("");
+  if (codeLines) blocks.push(`<pre><code>${escapeHtml(codeLines.join("\n"))}</code></pre>`);
+  flushList(); flushParagraph(); flushQuote();
+  const tableOfContents = headings.length
+    ? `<nav class="read-first-toc" aria-label="Índice de la guía completa"><strong>Contenido de la guía completa</strong><ol>${headings.map(({ id, title }) => `<li><a href="#${id}">${formatReadFirstInline(title)}</a></li>`).join("")}</ol></nav>`
+    : "";
+  return { html: blocks.join(""), tableOfContents };
 }
 
 function renderReadFirst() {
-  const documentContent = readFirstDocument
-    ? renderReadFirstMarkdown(readFirstDocument)
-    : readFirstDocumentLoading
-      ? '<p role="status">Cargando la guía de NUKLEO 360…</p>'
-      : `<p class="read-first-error" role="alert">${escapeHtml(readFirstDocumentError || "Aún no se ha cargado la guía.")}</p>`;
+  const hasManualAccess = ["superadmin", "admin"].includes(currentRole);
+  const log = readFirstDocument ? renderReadFirstMarkdown(readFirstDocument, "read-first-log") : null;
+  const manual = hasManualAccess && readFirstManual ? renderReadFirstMarkdown(readFirstManual, "read-first-manual") : null;
+  const documentContent = readFirstDocumentLoading && !log
+    ? '<p role="status">Cargando la bitácora y la documentación completa de NUKLEO 360…</p>'
+    : readFirstDocumentError
+      ? `<p class="read-first-error" role="alert">${escapeHtml(readFirstDocumentError)}</p>`
+      : `${log ? log.html : ""}${manual ? `<section class="read-first-full-manual" aria-labelledby="read-first-manual-title"><h2 id="read-first-manual-title">Manual completo del proyecto</h2><p class="read-first-manual-note">Incluye estado técnico, instrucciones, arquitectura, operación y pendientes. Solo visible para administración y superadministración.</p>${manual.tableOfContents}<div class="read-first-markdown">${manual.html}</div></section>` : hasManualAccess ? '<p role="status">Cargando el manual completo…</p>' : '<aside class="read-first-restricted"><strong>Documentación técnica completa</strong><p>El manual de infraestructura y administración está disponible en esta pestaña para los perfiles de administración y superadministración.</p></aside>'}`;
   return `
-    <div class="page-heading"><div><p class="eyebrow">GUÍA DEL SISTEMA</p><h1>Léeme primero</h1><p>Qué hace NUKLEO 360, qué está actualizado y qué sigue pendiente.</p></div></div>
-    <section class="read-first-panel" aria-label="Guía de NUKLEO 360">
-      <article class="read-first-document" aria-live="polite">${documentContent}</article>
+    <div class="page-heading"><div><p class="eyebrow">BITÁCORA Y DOCUMENTACIÓN</p><h1>Léeme primero</h1><p>Registro de cambios, estado confirmado, guía de uso y pendientes de NUKLEO 360.</p></div></div>
+    <section class="read-first-panel" aria-label="Bitácora de NUKLEO 360">
+      <div class="read-first-document" aria-live="polite">${documentContent}</div>
       <div class="read-first-actions">
-        <p role="status">${readFirstDocumentLoading ? "Cargando documento…" : readFirstDocument ? "Documento cargado desde el repositorio del proyecto." : "Si no se carga, vuelve a intentarlo."}</p>
+        <p role="status">${readFirstDocumentLoading ? "Actualizando la bitácora y el manual…" : readFirstDocumentError ? "No se pudo actualizar la documentación." : "Contenido leído del servidor de la aplicación."}</p>
         <button class="button button-quiet" data-action="refresh-read-first" type="button"${readFirstDocumentLoading ? " disabled" : ""}>Actualizar este documento</button>
       </div>
     </section>`;
 }
 
 async function loadReadFirstDocument(force = false) {
-  if (readFirstDocumentLoading || (readFirstDocument && !force)) return;
+  if (readFirstDocumentLoading || (readFirstDocument && readFirstManual && !force)) return;
   readFirstDocumentLoading = true;
   readFirstDocumentError = "";
   try {
-    const response = await fetch("./LEEME_PRIMERO.md", { cache: force ? "reload" : "no-cache" });
-    if (!response.ok) throw new Error(`El servidor respondió ${response.status}.`);
-    const markdown = await response.text();
-    if (!markdown.trim()) throw new Error("El documento está vacío.");
-    readFirstDocument = markdown;
+    const cache = force ? "reload" : "no-cache";
+    const [logResponse, manualResponse] = await Promise.all([
+      fetch("./LEEME_PRIMERO.md", { cache }),
+      fetch("./README.md", { cache }),
+    ]);
+    if (!logResponse.ok) throw new Error(`La bitácora respondió ${logResponse.status}.`);
+    if (!manualResponse.ok) throw new Error(`El manual completo respondió ${manualResponse.status}.`);
+    const [log, manual] = await Promise.all([logResponse.text(), manualResponse.text()]);
+    if (!log.trim() || !manual.trim()) throw new Error("La bitácora o el manual están vacíos.");
+    readFirstDocument = log;
+    readFirstManual = manual;
   } catch (error) {
-    readFirstDocumentError = `No se pudo cargar el documento: ${error.message}`;
+    readFirstDocumentError = `No se pudo cargar toda la documentación: ${error.message}`;
   } finally {
     readFirstDocumentLoading = false;
     if (activeView === "read-first") render();

@@ -1,43 +1,61 @@
-# Léeme primero · NUKLEO 360
+# Léeme primero · Bitácora central de NUKLEO 360
 
-**Actualizado:** 22 de diciembre de 2026. Este resumen se complementa con README.md, que conserva instrucciones técnicas y de configuración detalladas.
+**Última actualización:** 22 de diciembre de 2026. Esta pestaña reúne el registro de cambios, la guía general, el estado operativo y los pendientes. El manual técnico completo se muestra más abajo para administración y superadministración.
 
-## Qué es NUKLEO 360
+## Qué es y qué hace NUKLEO 360
 
-NUKLEO 360 es el portal progresivo (PWA) de IPE3 Engineering para Windows, Android, iPhone y navegadores de escritorio. Centraliza el seguimiento de clientes, cotizaciones y trabajos, con acceso por identidad verificada y permisos según el perfil. Los datos compartidos de gestión usan Google Sheets y Apps Script; algunos módulos e integraciones usan Firebase y Firestore.
+NUKLEO 360 es el portal progresivo de IPE3 Engineering para web, Windows, Android y iPhone. Permite gestionar clientes, cotizaciones y proformas, proyectos, actividades, calendario, gastos, equipos, productos, documentos locales, usuarios y herramientas de desarrollo. Integra Firebase para identidad, Apps Script y Google Sheets para operaciones compartidas, y Firestore para algunas funciones. Las opciones disponibles dependen del perfil autorizado.
 
-## Qué puedes hacer
+- **Administración:** gestión operativa, solicitudes y permisos según el rol.
+- **Técnico:** acceso a proyectos, actividades y equipos asignados, sin acceso a finanzas o clientes.
+- **Cliente:** consulta sus cotizaciones asociadas a su identidad verificada; no altera estados ni valores estimados.
+- **Superadministración:** herramientas adicionales de usuarios, desarrollo y estado de servidores.
 
-- **Clientes y cotizaciones:** mantener contactos, revisar solicitudes, cotizar y seguir estados.
-- **Cotizador:** preparar proformas, guardar borradores e importar datos de hojas de cálculo.
-- **Proyectos y actividades:** asignar responsables, fechas, estados y seguimiento de operaciones.
-- **Calendario:** consultar y coordinar citas, sujeto a la configuración del backend de Apps Script.
-- **Gastos, equipos y productos:** mantener registros operativos; consultar el catálogo local OCR y revisar candidatos cuando ese servicio local está disponible.
-- **Usuarios y desarrollo:** administrar accesos y funciones de gestión de aplicaciones según permisos.
-- **Documentos locales:** consultar el catálogo local de archivos en modo de solo lectura cuando se ejecuta el servidor NUKLEO en una computadora autorizada.
-- **Servidores:** consultar estado y gestionar servicios del Realme solo desde el entorno privado autorizado.
-- **Avisos y recompensas:** los avisos dependen de la configuración de Apps Script y dispositivos; el cliente puede consultar sus puntos y solicitudes de canje cuando el backend está configurado.
+Control Óptico es un sistema distinto. No se deben guardar datos clínicos u operativos de ópticas en ALMA.
 
-Los menús se filtran por rol. Administración puede gestionar registros; el perfil técnico se limita a proyectos, actividades y equipos; el cliente ve sus cotizaciones asociadas al correo verificado. El superadministrador dispone además de herramientas de usuarios, desarrollo y servidores. No se debe usar ALMA como hoja clínica u operativa de Control Óptico.
+## Bitácora de cambios confirmados
 
-## Cambios recientes
+### 22 de diciembre de 2026 · Puesta en marcha controlada
 
-- Se añadió esta pestaña **Léeme primero** y se ordenó el menú alfabéticamente.
-- Se incorporó la pestaña a los perfiles autorizados sin ampliar permisos de escritura.
-- La pestaña carga este archivo desde el repositorio y permite recargarlo con el botón al final.
-- Estado comprobado por Tailscale el 22 de diciembre de 2026: NUKLEO 360 (8765), producción (8000), staging (8001) y Control Óptico local (8100) respondieron. Ollama (11434) no está disponible ni instalado en Termux.
+- A petición del usuario, se iniciaron los servicios locales de staging y Control Óptico en el Realme, limitados a la interfaz de Tailscale; no se abrió ningún puerto del router ni se reinició el teléfono.
+- Se verificaron NUKLEO 360 (8765), servidor de producción (8000), staging (8001) y Control Óptico local (8100). Los cuatro respondieron por HTTP durante la comprobación.
+- Ollama no está instalado en Termux/Android; el puerto 11434 permanece apagado. No se instaló una distribución no compatible.
 
-## Pendiente
+### 22 de diciembre de 2026 · Guía y navegación
 
-1. Actualizar y desplegar `ControlOptico.gs` en Apps Script; completar las pruebas de registro, licencia de demostración, vencimiento, cortesía y activación anual con cuentas y datos QA aislados.
-2. Confirmar las propiedades de Firebase y del backend de Control Óptico; comprobar que Apps Script se ejecuta con la cuenta autorizada y puede actualizar las hojas privadas correspondientes.
-3. Completar la creación OAuth de carpeta, hojas y proyecto Apps Script por óptica; desactivar despliegues antiguos solo después de verificar el nuevo.
-4. Resolver el arranque del Realme desde el teléfono sin depender de la computadora conectada por USB.
-5. Ollama no está instalado en este Android/Termux; el puerto 11434 permanece apagado y el agente local no está operativo.
-6. Mantener WhatsApp Cloud API sin conectar al número comercial hasta completar configuración, pruebas y políticas de consentimiento.
+- Se añadió **Léeme primero** y se ordenó alfabéticamente la navegación: Actividades, Calendario, Clientes, Cotizaciones, Cotizador, Desarrollo, Documentos, Equipos, Gastos, Léeme primero, Productos, Proyectos, Resumen, Servidores y Usuarios.
+- La pestaña se habilitó para los perfiles existentes como lectura, sin conceder permisos de edición de módulos.
+- Se publicó la guía en el repositorio principal y se incluyó en la caché de la PWA.
 
-El estado puede cambiar; confirma los servicios y despliegues antes de depender de ellos. Nunca incluyas secretos, contraseñas, tokens ni datos reales de pacientes en este documento o en Git.
+### 22 de diciembre de 2026 · Documentación central completa
+
+- Esta bitácora registra los cambios y el estado; el manual completo `README.md`, con arquitectura, módulos, configuración, operación y pendientes, también se muestra en esta pestaña para administración y superadministración.
+- Se añadió índice navegable, formato seguro para encabezados, listas, enlaces y comandos, y el botón **Actualizar este documento** vuelve a solicitar la bitácora y el manual al servidor.
+- El mantenimiento de esta bitácora y la lista de pendientes queda como parte del procedimiento para cada actualización futura.
+
+## Estado operativo confirmado
+
+Última comprobación registrada: 22 de diciembre de 2026, mediante la red privada Tailscale.
+
+- NUKLEO 360 local — puerto **8765**: activo.
+- Servidor de producción — puerto **8000**: activo.
+- Servidor staging — puerto **8001**: activo.
+- Control Óptico local — puerto **8100**: activo.
+- Ollama — puerto **11434**: no disponible; ejecutable no instalado.
+- El frontend web de NUKLEO se sirve por Render; las actualizaciones fuente se mantienen en GitHub. La copia local del Realme es una instalación separada y no se sincroniza automáticamente por editar el repositorio.
+
+El estado puede cambiar; vuelve a comprobarlo antes de depender de un servicio. La bitácora no incluye logs brutos, tokens, secretos ni datos de usuarios o pacientes.
+
+## Pendientes
+
+1. Publicar la versión actualizada de `ControlOptico.gs` en Apps Script y completar las pruebas de registro, licencia demo, vencimiento, cortesía y renovación con cuentas y hojas QA separadas.
+2. Confirmar las propiedades de Firebase y Control Óptico, la identidad de ejecución de Apps Script y los permisos de edición de las hojas privadas correspondientes.
+3. Implementar el consentimiento OAuth y el alta automática de carpeta, hojas y proyecto Apps Script para cada óptica; retirar despliegues antiguos solo después de verificar el reemplazo.
+4. Resolver el arranque autónomo del Realme desde Termux/Android sin depender de un PC y un cable USB.
+5. Ollama sigue sin instalarse en Android/Termux y el agente local correspondiente no está operativo.
+6. Mantener WhatsApp Cloud API fuera del número comercial hasta completar pruebas, configuración, consentimiento y políticas de baja.
+7. Sincronizar la copia local de `~/server-projects/Nukleo_360` cuando se quiera que la PWA servida directamente por el Realme incorpore esta versión de GitHub.
 
 ## Actualizar este documento
 
-Después de cada cambio de funcionalidad, configuración o despliegue de NUKLEO 360, actualiza este archivo: registra aquí el cambio con fecha, verifica de nuevo el estado real y conserva al final la lista vigente de pendientes. No marques una función como publicada o activa sin comprobarlo. Usa el botón **Actualizar este documento** al final de esta pestaña para volver a cargar la versión del servidor.
+Después de cada cambio funcional, configuración o despliegue, añade una entrada fechada a **Bitácora de cambios confirmados**, actualiza **Estado operativo confirmado** y revisa **Pendientes**. No registres una tarea como completada sin comprobarla. Mantén aquí información útil para la operación, pero no copies logs brutos, secretos, tokens, contraseñas, claves ni datos reales de pacientes. El botón **Actualizar este documento** vuelve a cargar ambos documentos publicados; no modifica sus archivos.

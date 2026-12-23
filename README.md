@@ -6,6 +6,9 @@ Portal progresivo (PWA) de IPE3 Engineering para Windows y Android, con paneles 
 
 ### 22 de diciembre de 2026
 
+- **Léeme primero** se amplió a bitácora central e incorpora el manual completo dentro de la vista administrativa; el botón vuelve a cargar ambos documentos.
+- Se registró el estado verificado de NUKLEO 360 (8765), producción (8000), staging (8001) y Control Óptico local (8100). Ollama (11434) continúa sin instalarse.
+
 - Se añadió **Léeme primero** para mostrar resumen, cambios y pendientes; el documento fuente es `LEEME_PRIMERO.md` y debe actualizarse después de cada cambio funcional o despliegue.
 - Se ordenó alfabéticamente el menú y se renovó la caché estática de la PWA.
 - Por Tailscale, NUKLEO 360 (8765), producción (8000), staging (8001) y Control Óptico local (8100) respondieron en la verificación. Ollama (11434) no está instalado en Termux.
@@ -93,12 +96,12 @@ para usuarios está en `LEEME_PRIMERO.md`.
 
 - Copia de staging del FastAPI preparada para el puerto `8001`.
 - Se usa para pruebas sin alterar el servidor de producción.
-- Actualmente no está activo.
+- Respondió HTTP 200 en `/api/v1/health` el 22 de diciembre de 2026.
 
 ### `server-projects/IPE3-Control_Optico`
 
 - Frontend de Control Óptico y archivo `ControlOptico.gs`.
-- Puede servirse localmente en el puerto `8100`.
+- Respondió en el puerto `8100` durante la verificación del 22 de diciembre de 2026.
 - La publicación real usa Render para el frontend y Apps Script para el
   backend.
 - No contiene datos clínicos ni hojas de producción.
