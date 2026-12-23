@@ -4574,7 +4574,6 @@ function openModal(record = null, options = {}) {
         <p>Este control valida y normaliza los recursos registrados. La creación automática de correo, carpeta y plantillas requiere el backend/OAuth autorizado y aún no está conectado.</p>
         <div class="development-provision-actions">
           <button class="button button-quiet" type="button" data-action="validate-license-resources">Validar y normalizar recursos</button>
-          <button class="button button-primary" type="button" data-action="provision-license-resources">Aprovisionar carpeta y copias</button>
         </div>
         <output id="development-provision-status" class="field-hint" aria-live="polite">Estado: pendiente de validación.</output>
       </section>
@@ -4623,38 +4622,6 @@ function validateLicenseResources() {
   }
   if (status) status.textContent = "Estado: recursos válidos y normalizados. Pendiente de aprovisionamiento automático y permisos.";
   notify("IDs de recursos validados y normalizados.");
-}
-
-async function provisionLicenseResources() {
-  if (activeView !== "development") return;
-  const customer = document.querySelector("#field-customer")?.value?.trim();
-  const opticaId = document.querySelector("#field-opticaId")?.value?.trim();
-  if (!customer) {
-    notify("Completa el cliente/óptica antes de aprovisionar.", true);
-    return;
-  }
-  const status = document.querySelector("#development-provision-status");
-  if (status) status.textContent = "Estado: aprovisionando carpeta y plantillas...";
-  try {
-    const result = await managementRequest("provisionOpticaResources", {
-      customer,
-      opticaId,
-    });
-    const driveFolderId = document.querySelector("#field-driveFolderId");
-    const clinicalSpreadsheetId = document.querySelector("#field-clinicalSpreadsheetId");
-    const operationsSpreadsheetId = document.querySelector("#field-operationsSpreadsheetId");
-    if (driveFolderId) driveFolderId.value = result.folderId || "";
-    if (clinicalSpreadsheetId) clinicalSpreadsheetId.value = result.clinicalSpreadsheetId || "";
-    if (operationsSpreadsheetId) operationsSpreadsheetId.value = result.operationsSpreadsheetId || "";
-    if (opticaId === "" && result.opticaId && document.querySelector("#field-opticaId")) {
-      document.querySelector("#field-opticaId").value = result.opticaId;
-    }
-    if (status) status.textContent = "Estado: recursos creados. Revisa permisos y guarda la licencia.";
-    notify("Carpeta y copias de plantillas creadas.");
-  } catch (error) {
-    if (status) status.textContent = "Estado: aprovisionamiento fallido.";
-    notify(error.message || "No se pudo aprovisionar los recursos.", true);
-  }
 }
 
 function validateDevelopmentLicense(record) {
@@ -4943,7 +4910,6 @@ content.addEventListener("click", (event) => {
   if (target.dataset.action === "refresh-access-requests") void loadAccessRequests();
   if (target.dataset.action === "refresh-optica-requests") void loadOpticaAccessRequests();
   if (target.dataset.action === "validate-license-resources") validateLicenseResources();
-  if (target.dataset.action === "provision-license-resources") void provisionLicenseResources();
   if (target.dataset.action === "prepare-optica-license" && currentRole === "superadmin") {
     const request = opticaAccessRequests.find((item) =>
       String(item.email || "").toLowerCase() === String(target.dataset.email || "").toLowerCase()

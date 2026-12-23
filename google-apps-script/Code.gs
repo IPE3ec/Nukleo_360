@@ -1610,51 +1610,6 @@ function getControlOpticaAccessRequestsSheet_(createIfMissing) {
   return sheet;
 }
 
-function provisionOpticaResources_(data) {
-  const customer = String(data.customer || "").trim();
-  if (!customer || customer.length > 180) {
-    throw new Error("Indica un cliente/óptica válido para aprovisionar.");
-  }
-  const properties = PropertiesService.getScriptProperties();
-  const rootFolderId = String(properties.getProperty("CONTROL_OPTICO_PROVISION_ROOT_FOLDER_ID") || "").trim();
-  const clinicalTemplateId = String(properties.getProperty("CONTROL_OPTICO_CLINICAL_TEMPLATE_ID") || "").trim();
-  const operationsTemplateId = String(properties.getProperty("CONTROL_OPTICO_OPERATIONS_TEMPLATE_ID") || "").trim();
-  if (!rootFolderId || !clinicalTemplateId || !operationsTemplateId) {
-    throw new Error("Configura CONTROL_OPTICO_PROVISION_ROOT_FOLDER_ID, CONTROL_OPTICO_CLINICAL_TEMPLATE_ID y CONTROL_OPTICO_OPERATIONS_TEMPLATE_ID.");
-  }
-
-  const lock = LockService.getScriptLock();
-  lock.waitLock(10000);
-  try {
-    const root = DriveApp.getFolderById(rootFolderId);
-    let folder = null;
-    const folders = root.getFoldersByName(customer);
-    if (folders.hasNext()) folder = folders.next();
-    else folder = root.createFolder(customer);
-
-    function copyTemplate(templateId, copyName) {
-      const iterator = folder.getFilesByName(copyName);
-      if (iterator.hasNext()) return iterator.next();
-      const template = DriveApp.getFileById(templateId);
-      return template.makeCopy(copyName, folder);
-    }
-
-    const clinical = copyTemplate(clinicalTemplateId, `Historias Clínicas - ${customer}`);
-    const operations = copyTemplate(operationsTemplateId, `Control Óptico - Operaciones - ${customer}`);
-    const suppliedOpticaId = String(data.opticaId || "").trim();
-    const opticaId = suppliedOpticaId || `${customer.replace(/[^A-Za-z0-9]+/g, "_").replace(/^_|_$/g, "")}_CO_IPE3_${Utilities.getUuid().slice(0, 8)}`;
-    return {
-      success: true,
-      folderId: folder.getId(),
-      clinicalSpreadsheetId: clinical.getId(),
-      operationsSpreadsheetId: operations.getId(),
-      opticaId: opticaId,
-    };
-  } finally {
-    lock.releaseLock();
-  }
-}
-
 function saveControlOpticaAccessRequest_(email, name, profile) {
   const normalizedEmail = String(email || "").trim().toLowerCase();
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalizedEmail) || normalizedEmail.length > 254) {
@@ -1802,10 +1757,6 @@ function handleAlmaManagementRequest_(data) {
   if (action === "listOpticaRequests") {
     requireAlmaSuperadmin_(identity);
     return listControlOpticaAccessRequests_();
-  }
-  if (action === "provisionOpticaResources") {
-    requireAlmaSuperadmin_(identity);
-    return provisionOpticaResources_(data);
   }
   if (action === "revokeAccessForFirebaseDeletion") {
     requireAlmaSuperadmin_(identity);
