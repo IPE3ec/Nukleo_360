@@ -39,6 +39,12 @@ El manual técnico, incluidas las rutas de datos y los límites de seguridad, ap
 
 ## Bitácora de cambios confirmados
 
+### 22 de diciembre de 2026 · Licencias demo y renovación
+
+- En el código fuente de NUKLEO se preparó la demo de 10 días, el bloqueo al vencer, el registro de planes mensuales/anuales y el guardado del perfil de la óptica al registrarse.
+- El inicio de la demo ocurre al activar la licencia con carpeta y hojas privadas ya configuradas; no empieza automáticamente al registrarse mientras la provisión OAuth siga pendiente.
+- Se añadieron pruebas locales para demo vigente/vencida, duración inválida, compatibilidad de licencias anuales previas, precio mensual y registro del perfil. Esta versión aún no está desplegada en Apps Script ni en Render.
+
 ### 22 de diciembre de 2026 · Puesta en marcha controlada
 
 - A petición del usuario, se iniciaron los servicios locales de staging y Control Óptico en el Realme, limitados a la interfaz de Tailscale; no se abrió ningún puerto del router ni se reinició el teléfono.
@@ -72,13 +78,14 @@ El estado puede cambiar; vuelve a comprobarlo antes de depender de un servicio. 
 
 ## Pendientes
 
-1. Publicar la versión actualizada de `ControlOptico.gs` en Apps Script y completar las pruebas de registro, licencia demo, vencimiento, cortesía y renovación con cuentas y hojas QA separadas.
-2. Confirmar las propiedades de Firebase y Control Óptico, la identidad de ejecución de Apps Script y los permisos de edición de las hojas privadas correspondientes.
-3. Implementar el consentimiento OAuth y el alta automática de carpeta, hojas y proyecto Apps Script para cada óptica; retirar despliegues antiguos solo después de verificar el reemplazo.
-4. Resolver el arranque autónomo del Realme desde Termux/Android sin depender de un PC y un cable USB.
-5. Ollama sigue sin instalarse en Android/Termux y el agente local correspondiente no está operativo.
-6. Mantener WhatsApp Cloud API fuera del número comercial hasta completar pruebas, configuración, consentimiento y políticas de baja.
-7. Sincronizar la copia local de `~/server-projects/Nukleo_360` cuando se quiera que la PWA servida directamente por el Realme incorpore esta versión de GitHub.
+1. Sincronizar/desplegar el código actualizado de Apps Script y Render; comprobar la demo y su bloqueo con una óptica QA, sin datos reales de pacientes.
+2. Implementar consentimiento OAuth y aprovisionamiento idempotente de carpeta, hojas privadas y Apps Script bajo la cuenta Google de cada óptica; se requiere configurar el cliente OAuth y habilitar las APIs correspondientes.
+3. Completar pruebas de renovación pagada y periodo de cortesía con una cuenta QA y hojas aisladas.
+4. Confirmar las propiedades de Firebase y Control Óptico, la identidad de ejecución de Apps Script y los permisos de edición de las hojas privadas correspondientes.
+5. Resolver el arranque autónomo del Realme desde Termux/Android sin depender de un PC y un cable USB.
+6. Ollama sigue sin instalarse en Android/Termux y el agente local correspondiente no está operativo.
+7. Mantener WhatsApp Cloud API fuera del número comercial hasta completar pruebas, configuración, consentimiento y políticas de baja.
+8. Sincronizar la copia local de `~/server-projects/Nukleo_360` cuando se quiera que la PWA servida directamente por el Realme incorpore esta versión de GitHub.
 
 ## Actualizar este documento
 

@@ -41,14 +41,15 @@ const ALMA_MANAGEMENT_FIELDS = {
     enums: { status: ["Disponible", "En uso", "En mantenimiento", "Fuera de servicio"] },
   },
   development: {
-    text: { application: 180, customer: 180, opticaId: 100, driveFolderId: 500, clinicalSpreadsheetId: 500, operationsSpreadsheetId: 500, contactName: 180, email: 254, phone: 60, plan: 80, startDate: 10, endDate: 10, status: 40, paymentStatus: 40, notes: 4000 },
-    required: ["application", "customer", "plan", "annualPrice", "status", "paymentStatus"],
+    text: { application: 180, customer: 180, opticaId: 100, driveFolderId: 500, clinicalSpreadsheetId: 500, operationsSpreadsheetId: 500, contactName: 180, email: 254, phone: 60, plan: 80, billingPeriod: 20, startDate: 10, endDate: 10, status: 40, paymentStatus: 40, notes: 4000 },
+    required: ["application", "customer", "plan", "status", "paymentStatus"],
     enums: {
-      plan: ["Básico / Emprendedor", "Profesional / Estándar", "Multi-Sucursal / Clínica"],
+      plan: ["Demo gratuita", "Básico / Emprendedor", "Profesional / Estándar", "Multi-Sucursal / Clínica"],
+      billingPeriod: ["Mensual", "Anual", "Prueba"],
       status: ["Prospecto", "Pendiente de pago", "Activa", "Vencida", "Cancelada"],
-      paymentStatus: ["Pendiente", "Pagado"],
+      paymentStatus: ["Pendiente", "Pagado", "Prueba"],
     },
-    numbers: { annualPrice: { min: 240, optional: false } },
+    numbers: { price: { min: 0, optional: true }, annualPrice: { min: 0, optional: true } },
   },
 };
 
@@ -388,6 +389,12 @@ function handleControlOpticoLicenseRequest_(data) {
   if (action === "requestOpticaAccess") {
     return saveControlOpticaAccessRequest_(data.email, data.name);
   }
+  if (action === "registerOpticaProfile") {
+    return saveControlOpticaAccessRequest_(data.email, data.name, {
+      opticaName: data.opticaName,
+      phone: data.phone,
+    });
+  }
   if (action !== "licenseStatus") throw new Error("Acción de licencia no válida.");
 
   const email = String(data.email || "").trim().toLowerCase();
@@ -461,7 +468,8 @@ function matchesControlOpticoSecret_(supplied, expected) {
 
 function getControlOpticaAccessRequestsSheet_(createIfMissing) {
   const spreadsheet = getAlmaManagementSpreadsheet_();
-  const headers = ["email", "name", "status", "requested_at", "updated_at"];
+  const legacyHeaders = ["email", "name", "status", "requested_at", "updated_at"];
+  const headers = legacyHeaders.concat(["optica_name", "phone"]);
   let sheet = spreadsheet.getSheetByName("ALMA_Solicitudes_Opticas");
   if (!sheet && !createIfMissing) return null;
   if (!sheet) sheet = spreadsheet.insertSheet("ALMA_Solicitudes_Opticas");
@@ -469,19 +477,34 @@ function getControlOpticaAccessRequestsSheet_(createIfMissing) {
     sheet.appendRow(headers);
     return sheet;
   }
-  const actual = sheet.getRange(1, 1, 1, headers.length).getDisplayValues()[0];
-  if (headers.some(function (header, index) { return String(actual[index] || "").trim() !== header; })) {
+  const actual = sheet.getRange(1, 1, 1, legacyHeaders.length).getDisplayValues()[0];
+  if (legacyHeaders.some(function (header, index) { return String(actual[index] || "").trim() !== header; })) {
     throw new Error("Los encabezados de ALMA_Solicitudes_Opticas no coinciden con el esquema requerido.");
+  }
+  const profileHeaders = sheet.getRange(1, legacyHeaders.length + 1, 1, headers.length - legacyHeaders.length)
+    .getDisplayValues()[0];
+  if (profileHeaders.some(function (header, index) {
+    return header && String(header).trim() !== headers[legacyHeaders.length + index];
+  })) throw new Error("Los encabezados del perfil de óptica no coinciden con el esquema requerido.");
+  if (profileHeaders.some(function (header) { return !String(header || "").trim(); })) {
+    sheet.getRange(1, legacyHeaders.length + 1, 1, headers.length - legacyHeaders.length)
+      .setValues([headers.slice(legacyHeaders.length)]);
   }
   return sheet;
 }
 
-function saveControlOpticaAccessRequest_(email, name) {
+function saveControlOpticaAccessRequest_(email, name, profile) {
   const normalizedEmail = String(email || "").trim().toLowerCase();
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalizedEmail) || normalizedEmail.length > 254) {
     throw new Error("El correo de la solicitud de óptica no es válido.");
   }
   const normalizedName = (String(name || "").trim() || normalizedEmail.split("@")[0]).slice(0, 180);
+  const normalizedOpticaName = String(profile && profile.opticaName || "").trim();
+  const normalizedPhone = String(profile && profile.phone || "").trim();
+  if (profile && (!normalizedOpticaName || normalizedOpticaName.length > 180 ||
+      !/^[+()\-\d\s.]{7,60}$/.test(normalizedPhone))) {
+    throw new Error("El nombre o teléfono de la óptica no es válido.");
+  }
 
   const lock = LockService.getScriptLock();
   lock.waitLock(10000);
@@ -492,7 +515,7 @@ function saveControlOpticaAccessRequest_(email, name) {
     const lastRow = sheet.getLastRow();
     const rows = lastRow < 2
       ? []
-      : sheet.getRange(2, 1, lastRow - 1, 5).getDisplayValues();
+      : sheet.getRange(2, 1, lastRow - 1, 7).getDisplayValues();
     const emailMatches = rows.reduce(function (matches, row, index) {
       if (String(row[0] || "").trim().toLowerCase() === normalizedEmail) matches.push(index);
       return matches;
@@ -506,9 +529,17 @@ function saveControlOpticaAccessRequest_(email, name) {
         name: normalizedName,
         status: "Pendiente",
         requestedAt: String(rows[existingIndex][3] || now),
+        opticaName: profile ? normalizedOpticaName : String(rows[existingIndex][5] || ""),
+        phone: profile ? normalizedPhone : String(rows[existingIndex][6] || ""),
       };
       sheet.getRange(existingIndex + 2, 2).setValue(safeSheetText_(normalizedName, 180));
       sheet.getRange(existingIndex + 2, 5).setValue(now);
+      if (profile) {
+        sheet.getRange(existingIndex + 2, 6, 1, 2).setValues([[
+          safeSheetText_(normalizedOpticaName, 180),
+          safeSheetText_(normalizedPhone, 60),
+        ]]);
+      }
     } else {
       const requestedAt = existingIndex >= 0 ? String(rows[existingIndex][3] || now) : now;
       const values = [
@@ -517,10 +548,19 @@ function saveControlOpticaAccessRequest_(email, name) {
         "Pendiente",
         requestedAt,
         now,
+        normalizedOpticaName ? safeSheetText_(normalizedOpticaName, 180) : "",
+        normalizedPhone ? safeSheetText_(normalizedPhone, 60) : "",
       ];
       if (existingIndex >= 0) sheet.getRange(existingIndex + 2, 1, 1, values.length).setValues([values]);
       else sheet.appendRow(values);
-      request = { email: normalizedEmail, name: normalizedName, status: "Pendiente", requestedAt: requestedAt };
+      request = {
+        email: normalizedEmail,
+        name: normalizedName,
+        opticaName: normalizedOpticaName,
+        phone: normalizedPhone,
+        status: "Pendiente",
+        requestedAt: requestedAt,
+      };
       created = true;
     }
   } finally {
@@ -548,7 +588,7 @@ function saveControlOpticaAccessRequest_(email, name) {
 function listControlOpticaAccessRequests_() {
   const sheet = getControlOpticaAccessRequestsSheet_(false);
   if (!sheet || sheet.getLastRow() < 2) return { success: true, requests: [] };
-  const requests = sheet.getRange(2, 1, sheet.getLastRow() - 1, 5).getDisplayValues()
+  const requests = sheet.getRange(2, 1, sheet.getLastRow() - 1, 7).getDisplayValues()
     .filter(function (row) { return String(row[0] || "").trim(); })
     .map(function (row) {
       return {
@@ -557,6 +597,8 @@ function listControlOpticaAccessRequests_() {
         status: String(row[2] || ""),
         requestedAt: String(row[3] || ""),
         updatedAt: String(row[4] || ""),
+        opticaName: String(row[5] || ""),
+        phone: String(row[6] || ""),
       };
     })
     .sort(function (left, right) { return right.requestedAt.localeCompare(left.requestedAt); });
@@ -1231,6 +1273,18 @@ function normalizeAlmaManagementRecord_(module, input) {
     record[key] = value;
   });
 
+  if (module === "development") {
+    if (!record.billingPeriod && record.annualPrice !== "") record.billingPeriod = "Anual";
+    if (record.price === "" && record.billingPeriod === "Anual" && record.annualPrice !== "") {
+      record.price = record.annualPrice;
+    }
+    if (record.price === "" && record.billingPeriod === "Prueba") record.price = 0;
+    if (record.billingPeriod === "Anual" && record.annualPrice === "" && record.price !== "") {
+      record.annualPrice = record.price;
+    }
+    if (record.billingPeriod === "Mensual") record.annualPrice = "";
+  }
+
   record.id = record.id || Utilities.getUuid();
   if (!/^[A-Za-z0-9._-]{1,100}$/.test(record.id)) throw new Error("El ID del registro no es válido.");
   schema.required.forEach(function (key) {
@@ -1250,9 +1304,21 @@ function normalizeAlmaManagementRecord_(module, input) {
       "Profesional / Estándar": { min: 380, max: 480 },
       "Multi-Sucursal / Clínica": { min: 650 },
     };
-    const range = ranges[record.plan];
-    if (!range || record.annualPrice < range.min || (range.max != null && record.annualPrice > range.max)) {
-      throw new Error("El precio anual no corresponde al rango del plan seleccionado.");
+    const isTrial = record.paymentStatus === "Prueba";
+    if (isTrial) {
+      const trialDays = (Date.parse(record.endDate + "T00:00:00Z") - Date.parse(record.startDate + "T00:00:00Z")) / 86400000 + 1;
+      if (record.plan !== "Demo gratuita" || record.billingPeriod !== "Prueba" ||
+          record.price !== 0 || record.status !== "Activa" || trialDays !== 10) {
+        throw new Error("La demo debe estar activa y durar exactamente 10 días calendario con precio cero.");
+      }
+    } else {
+      const range = ranges[record.plan];
+      if (!range || !["Mensual", "Anual"].includes(record.billingPeriod) ||
+          !Number.isFinite(record.price) || record.price <= 0 ||
+          (record.billingPeriod === "Anual" &&
+            (record.price < range.min || (range.max != null && record.price > range.max)))) {
+        throw new Error("El periodo o precio no corresponde al plan seleccionado.");
+      }
     }
     if (record.endDate && (!record.startDate || record.endDate <= record.startDate)) {
       throw new Error("La fecha de vencimiento debe ser posterior al inicio de vigencia.");

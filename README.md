@@ -206,18 +206,17 @@ modificar datos.
 ## Flujo de licencias de Control Óptico
 
 1. La óptica se registra en Control Óptico y confirma el correo de Firebase.
-2. Control Óptico envía `registerOpticaProfile` al backend de NUKLEO360.
-3. NUKLEO360 registra la solicitud en `ALMA_Solicitudes_Opticas`.
+2. Control Óptico envía `registerOpticaProfile` al backend de NUKLEO360 con el nombre de la óptica, responsable y teléfono.
+3. NUKLEO360 registra esos datos en `ALMA_Solicitudes_Opticas`; el alta no concede acceso por sí sola.
 4. El superadministrador abre **Desarrollo → Solicitudes nuevas de óptica**.
-5. El botón **Preparar licencia** abre el formulario de la licencia.
-6. El superadministrador define plan, precio, fechas, estado y pago.
+5. **Preparar demo 10 días** abre el formulario con el periodo de prueba y fechas de diez días calendario.
+6. El superadministrador completa el `opticaId` y los IDs de la carpeta y hojas privadas de la óptica antes de guardar la demo activa.
 7. La licencia vigente se guarda en `almaLicenses` de Firestore.
 8. Control Óptico consulta la licencia por correo e `opticaId`.
-9. Solo se permite acceso si existe una licencia única, activa, pagada,
-   vigente y con carpeta y hojas válidas.
+9. El backend permite una licencia única, activa, vigente y con recursos válidos si está pagada o si es una demo gratuita válida.
+10. Al pasar el décimo día de la demo, el backend bloquea el acceso. Para renovar, el superadministrador cambia la licencia al plan mensual o anual, registra el precio acordado y confirma el pago.
 
-El formulario actual prepara el registro manualmente. La creación automática
-de carpeta, hojas y proyecto Apps Script todavía está pendiente.
+La demo empieza al guardar la licencia activa, no al primer registro. El sistema todavía no crea automáticamente la carpeta, las hojas o el proyecto Apps Script; esos recursos deben estar listos antes de activar el acceso. La propiedad acordada para la futura automatización es la cuenta Google de cada óptica, por lo que la creación necesitará el consentimiento OAuth de esa cuenta. No se deben usar hojas compartidas entre ópticas para datos reales de pacientes.
 
 ## Arquitectura prevista para Apps Script por óptica
 
@@ -372,19 +371,21 @@ En cada dispositivo, abre la campana y activa **sonido y voz** una vez. Al inici
 
 ## Desarrollo y licencias de aplicaciones
 
-La pestaña **Desarrollo** solo está disponible para el superadministrador. Presenta **IPE3 Control Óptico** y los planes anuales; permite registrar el correo de inicio de sesión, `opticaId`, carpeta Drive e IDs de las hojas clínica y operativa, además del precio acordado, vigencia y estados de licencia/pago. Las licencias vigentes se guardan en la colección `almaLicenses` de Firestore; `ALMA_Desarrollo` se conserva como respaldo de migración. Es un registro administrativo: no procesa cobros automáticamente.
+La pestaña **Desarrollo** solo está disponible para el superadministrador. Permite registrar una demo de 10 días o una licencia mensual/anual, el correo de inicio de sesión, `opticaId`, carpeta Drive e IDs de las hojas clínica y operativa, precio acordado, vigencia y estado de pago. Las licencias vigentes se guardan en la colección `almaLicenses` de Firestore; `ALMA_Desarrollo` se conserva como respaldo de migración. Es un registro administrativo: no procesa cobros automáticamente.
 
 - **Básico / Emprendedor:** $240–$300 USD al año.
 - **Profesional / Estándar:** $380–$480 USD al año.
 - **Multi-Sucursal / Clínica:** desde $650 USD al año.
 
-El backend de Apps Script debe actualizarse con `google-apps-script/Management.gs` o con el `Code.gs` combinado antes de usar la pestaña en producción. La validación del servidor limita el módulo y las operaciones de licencias al superadministrador y valida el precio dentro del rango del plan.
+El precio mensual lo fija y registra el superadministrador; no hay una tarifa mensual predeterminada. Los precios anuales conservan los rangos por plan. Los registros anuales existentes se leen como anuales aunque no tengan los nuevos campos de periodo/precio.
+
+El backend de Apps Script debe actualizarse con `google-apps-script/Management.gs` o con el `Code.gs` combinado antes de usar estos cambios en producción. La validación del servidor limita el módulo y las operaciones de licencias al superadministrador, valida las fechas de demo y bloquea demos vencidas. El código preparado en este cambio todavía no está publicado.
 
 El enlace anterior `login.html` redirige a la entrada actual (`index.html`).
 
 ## Control de licencias de Control Óptico
 
-NUKLEO 360 es la autoridad de licencias. El registro vigente vive en `almaLicenses` de Firestore. Cada licencia de Control Óptico debe incluir el correo de inicio de sesión, el ID exacto de la óptica (`opticaId`), la carpeta (`driveFolderId`) y los IDs de las hojas clínica y operativa. El correo se compara con el correo verificado del usuario que inicia sesión; no está ligado a la cuenta propietaria de las hojas. El backend solo responde con acceso permitido si encuentra una sola licencia coincidente, con estado `Activa`, pago `Pagado` y fechas vigentes. La decisión falla cerrada ante licencia faltante, duplicada, vencida, impaga o sin hojas.
+NUKLEO 360 es la autoridad de licencias. El registro vigente vive en `almaLicenses` de Firestore. Cada licencia de Control Óptico debe incluir el correo de inicio de sesión, el ID exacto de la óptica (`opticaId`), la carpeta (`driveFolderId`) y los IDs de las hojas clínica y operativa. El correo se compara con el correo verificado del usuario que inicia sesión; no está ligado a la cuenta propietaria de las hojas. El backend responde con acceso permitido solo para una licencia única, activa, vigente y con recursos válidos: una licencia pagada o una demo gratuita válida de exactamente 10 días. La decisión falla cerrada ante licencia faltante, duplicada, vencida, impaga o sin hojas.
 
 El endpoint servidor-a-servidor de NUKLEO 360 requiere la propiedad `CONTROL_OPTICO_LICENSE_SECRET`, de al menos 32 caracteres aleatorios. El mismo secreto debe estar guardado en las propiedades del Apps Script de Control Óptico; nunca debe aparecer en HTML, JavaScript público o `api-config.json`. Configura además `FIREBASE_WEB_API_KEY` y `NUKLEO_API_URL` en Control Óptico. Cuando una cuenta verificada inicia sesión en Control Óptico sin una licencia asociada a su correo, Control Óptico registra una solicitud en `ALMA_Solicitudes_Opticas`; el superadministrador la consulta en **Desarrollo → Solicitudes nuevas de óptica** y desde allí puede preparar el registro de licencia. El alta no activa automáticamente la licencia. Actualiza/despliega el `Code.gs` combinado o `Management.gs` de NUKLEO 360 antes de conectar el servicio de Control Óptico.
 

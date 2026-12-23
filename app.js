@@ -1,5 +1,13 @@
 const DEVELOPMENT_PLANS = [
   {
+    label: "Demo gratuita",
+    price: "$0 / 10 días",
+    min: 0,
+    max: 0,
+    ideal: "Prueba privada de Control Óptico para una óptica.",
+    includes: ["Acceso por 10 días", "Datos aislados en recursos privados de la óptica"],
+  },
+  {
     label: "Básico / Emprendedor",
     price: "$240–$300 USD / año",
     min: 240,
@@ -184,8 +192,8 @@ const MODULES = {
   },
   development: {
     label: "Desarrollo",
-    singular: "licencia anual",
-    description: "Administra las aplicaciones desarrolladas y el seguimiento comercial de sus licencias anuales.",
+    singular: "licencia",
+    description: "Administra las demos y licencias mensuales o anuales de las aplicaciones desarrolladas.",
     icon: "⌘",
     fields: [
       { key: "application", label: "Aplicación", required: true, default: "IPE3 Control Óptico" },
@@ -197,18 +205,20 @@ const MODULES = {
       { key: "contactName", label: "Persona de contacto" },
       { key: "email", label: "Correo de acceso / licencia", type: "email", required: true, hint: "Debe coincidir con el correo verificado usado para iniciar sesión en Control Óptico." },
       { key: "phone", label: "Teléfono", type: "tel" },
-      { key: "plan", label: "Plan anual", type: "select", options: DEVELOPMENT_PLANS.map((plan) => plan.label), required: true },
-      { key: "annualPrice", label: "Precio anual (USD)", type: "number", min: "240", step: "0.01", required: true },
+      { key: "plan", label: "Plan", type: "select", options: DEVELOPMENT_PLANS.map((plan) => plan.label), required: true },
+      { key: "billingPeriod", label: "Periodo", type: "select", options: ["Mensual", "Anual", "Prueba"], required: true, default: "Anual" },
+      { key: "price", label: "Precio acordado (USD)", type: "number", min: "0", step: "0.01", legacyKey: "annualPrice" },
       { key: "startDate", label: "Inicio de vigencia", type: "date" },
       { key: "endDate", label: "Fin de vigencia", type: "date" },
       { key: "status", label: "Estado de licencia", type: "select", options: ["Prospecto", "Pendiente de pago", "Activa", "Vencida", "Cancelada"], required: true, default: "Prospecto" },
-      { key: "paymentStatus", label: "Estado de pago", type: "select", options: ["Pendiente", "Pagado"], required: true, default: "Pendiente" },
+      { key: "paymentStatus", label: "Estado de pago", type: "select", options: ["Pendiente", "Pagado", "Prueba"], required: true, default: "Pendiente" },
       { key: "notes", label: "Notas", type: "textarea", full: true }
     ],
     columns: [
       { key: "customer", label: "Cliente / óptica", primary: true, sub: "application" },
       { key: "plan", label: "Plan" },
-      { key: "annualPrice", label: "Anualidad", currency: true },
+      { key: "billingPeriod", label: "Periodo" },
+      { key: "price", label: "Precio", currency: true, legacyKey: "annualPrice" },
       { key: "startDate", label: "Inicio" },
       { key: "endDate", label: "Vence" },
       { key: "status", label: "Licencia", badge: true },
@@ -2361,7 +2371,7 @@ function renderTechnicianDashboard() {
 }
 
 function renderCell(record, column) {
-  const value = record[column.key];
+  const value = record[column.key] ?? (column.legacyKey ? record[column.legacyKey] : undefined);
   if (column.key === "completedWorkCount") {
     return `<span class="client-work-count" title="Proyectos vinculados con estado Completado">${completedWorkCountForClient(record)}</span>`;
   }
@@ -2466,12 +2476,12 @@ function renderDevelopment(query = "") {
       <div>
         <p class="eyebrow">PRIMERA APLICACIÓN DESARROLLADA</p>
         <h2>IPE3 Control Óptico</h2>
-        <p>Software de gestión para ópticas, con licenciamiento anual por plan.</p>
+        <p>Software de gestión para ópticas, con demo y planes mensuales o anuales.</p>
       </div>
       <a class="button button-quiet" href="https://github.com/IPE3ec/IPE3-Control_Optico" target="_blank" rel="noopener noreferrer">Ver repositorio</a>
     </section>
     ${renderOpticaAccessRequestsPanel()}
-    <section class="development-plans" aria-label="Planes anuales de Control Óptico">${plans}</section>
+    <section class="development-plans" aria-label="Planes y demo de Control Óptico">${plans}</section>
     ${renderModule("development", query)}
   `;
 }
@@ -2487,10 +2497,10 @@ function renderOpticaAccessRequestsPanel() {
               String(license.email || "").trim().toLowerCase() === String(request.email || "").trim().toLowerCase()
             );
             return `<article class="access-request-row">
-              <span class="access-request-copy"><strong>${escapeHtml(request.name || "Responsable sin nombre")}</strong><small>${escapeHtml(request.email)} · ${escapeHtml(dateLabel(String(request.requestedAt || "").slice(0, 10)))}</small></span>
+              <span class="access-request-copy"><strong>${escapeHtml(request.opticaName || request.name || "Óptica sin nombre")}</strong><small>${escapeHtml(request.name || "Responsable sin nombre")} · ${escapeHtml(request.email)} · ${escapeHtml(dateLabel(String(request.requestedAt || "").slice(0, 10)))}</small></span>
               <span class="access-request-actions">
                 <span class="status-badge" data-status="${hasLicense ? "Licencia registrada" : escapeHtml(request.status)}">${hasLicense ? "Licencia registrada" : escapeHtml(request.status)}</span>
-                ${hasLicense ? "" : `<button class="button button-primary" data-action="prepare-optica-license" data-email="${escapeHtml(request.email)}" data-name="${escapeHtml(request.name)}" type="button">Preparar licencia</button>`}
+                ${hasLicense ? "" : `<button class="button button-primary" data-action="prepare-optica-license" data-email="${escapeHtml(request.email)}" data-name="${escapeHtml(request.name)}" type="button">Preparar demo 10 días</button>`}
               </span>
             </article>`;
           }).join("")}</div>`
@@ -2498,7 +2508,7 @@ function renderOpticaAccessRequestsPanel() {
   return `
     <section class="panel access-requests-panel">
       <div class="panel-heading">
-        <div><h2>Solicitudes nuevas de óptica <span class="access-request-count">${opticaAccessRequestsLoading ? "…" : opticaAccessRequests.length}</span></h2><p>El registro no activa la licencia. Revisa cada solicitud y prepara su licencia anual.</p></div>
+        <div><h2>Solicitudes nuevas de óptica <span class="access-request-count">${opticaAccessRequestsLoading ? "…" : opticaAccessRequests.length}</span></h2><p>Prepara una demo de 10 días o registra un plan pagado. Para iniciar el acceso, completa los recursos privados de la óptica.</p></div>
         <button class="text-button" data-action="refresh-optica-requests" type="button">Actualizar</button>
       </div>
       <div class="access-request-body">${body}</div>
@@ -2522,6 +2532,11 @@ function quoteLocalDate() {
   }).formatToParts(new Date());
   const values = Object.fromEntries(parts.map((part) => [part.type, part.value]));
   return `${values.year}-${values.month}-${values.day}`;
+}
+
+function addDaysToIsoDate(value, days) {
+  const [year, month, day] = value.split("-").map(Number);
+  return new Date(Date.UTC(year, month - 1, day + days)).toISOString().slice(0, 10);
 }
 
 function newQuoteItem() {
@@ -4534,6 +4549,7 @@ function openModal(record = null) {
   formFields.innerHTML = visibleFields.map((field) => {
     const id = `field-${field.key}`;
     const value = record?.[field.key] ??
+    (field.legacyKey ? record?.[field.legacyKey] : null) ??
       field.default ??
       (currentRole === "usuario" && field.key === "client" ? currentUser?.displayName || "" :
         field.type === "date" && field.key === "date" ? new Date().toISOString().slice(0, 10) : "");
@@ -4566,11 +4582,28 @@ function newId() {
 
 function validateDevelopmentLicense(record) {
   const plan = DEVELOPMENT_PLANS.find((item) => item.label === record.plan);
-  const annualPrice = Number(record.annualPrice);
-  if (!plan) throw new Error("Selecciona un plan anual válido.");
-  if (!Number.isFinite(annualPrice) || annualPrice < plan.min || (plan.max != null && annualPrice > plan.max)) {
-    const range = plan.max == null ? `desde $${plan.min}` : `entre $${plan.min} y $${plan.max}`;
-    throw new Error(`El precio del plan ${plan.label} debe estar ${range} USD al año.`);
+  const price = Number(record.price);
+  if (!plan) throw new Error("Selecciona un plan válido.");
+  if (plan.label === "Demo gratuita") {
+    if (record.billingPeriod !== "Prueba" || record.paymentStatus !== "Prueba" || price !== 0) {
+      throw new Error("La demo gratuita debe tener periodo y pago «Prueba» y precio cero.");
+    }
+    if (record.status !== "Activa") throw new Error("La demo debe activarse para iniciar sus 10 días.");
+    if (!record.startDate || !record.endDate ||
+        (Date.parse(`${record.endDate}T00:00:00Z`) - Date.parse(`${record.startDate}T00:00:00Z`)) / 86400000 !== 9) {
+      throw new Error("La demo debe durar exactamente 10 días calendario, contando el día de inicio.");
+    }
+  } else {
+    if (!["Mensual", "Anual"].includes(record.billingPeriod)) {
+      throw new Error("Selecciona un periodo mensual o anual.");
+    }
+    if (record.paymentStatus === "Prueba") throw new Error("El periodo de prueba solo corresponde al plan Demo gratuita.");
+    if (!Number.isFinite(price) || price <= 0) throw new Error("El precio del plan debe ser mayor que cero.");
+    if (record.billingPeriod === "Anual" && (price < plan.min || (plan.max != null && price > plan.max))) {
+      const range = plan.max == null ? `desde $${plan.min}` : `entre $${plan.min} y $${plan.max}`;
+      throw new Error(`El precio del plan ${plan.label} debe estar ${range} USD al año.`);
+    }
+    record.annualPrice = record.billingPeriod === "Anual" ? price : "";
   }
   if (record.endDate && (!record.startDate || record.endDate <= record.startDate)) {
     throw new Error("La fecha de vencimiento debe ser posterior al inicio de vigencia.");
@@ -4611,6 +4644,10 @@ async function handleSubmit(event) {
     const formValues = Object.fromEntries(new FormData(recordForm).entries());
     const existing = editingRecordId ? data[moduleKey].find((record) => record.id === editingRecordId) : null;
     const record = { ...existing, ...formValues, id: existing?.id || newId(), createdAt: existing?.createdAt || new Date().toISOString(), updatedAt: new Date().toISOString() };
+    if (moduleKey === "development" && record.plan === "Demo gratuita" && !existing) {
+      record.startDate = quoteLocalDate();
+      record.endDate = addDaysToIsoDate(record.startDate, 9);
+    }
     if (currentRole === "usuario" && moduleKey === "quotes") {
       record.code = `CLI-${record.id}`;
       record.ownerEmail = currentUser.email.toLowerCase();
@@ -4636,7 +4673,10 @@ async function handleSubmit(event) {
     const warning = Array.isArray(result.notificationErrors) && result.notificationErrors.length
       ? ` Registro guardado, pero: ${result.notificationErrors.join(" ")}`
       : "";
-    notify(warning || (existing ? "Cambios guardados." : "Registro guardado."), Boolean(warning));
+    const successMessage = moduleKey === "development" && record.plan === "Demo gratuita" && !existing
+      ? `Demo de 10 días activada; vence el ${dateLabel(record.endDate)}.`
+      : existing ? "Cambios guardados." : "Registro guardado.";
+    notify(warning || successMessage, Boolean(warning));
     if (moduleKey === "development") void loadOpticaAccessRequests();
   } catch (error) {
     notify(error.message, true);
@@ -4829,12 +4869,20 @@ content.addEventListener("click", (event) => {
       String(item.email || "").toLowerCase() === String(target.dataset.email || "").toLowerCase()
     );
     if (request) {
+      const startDate = quoteLocalDate();
       openModal({
         application: "IPE3 Control Óptico",
+        customer: request.opticaName || request.name || "",
         contactName: request.name || "",
         email: request.email || "",
-        status: "Prospecto",
-        paymentStatus: "Pendiente",
+        phone: request.phone || "",
+        plan: "Demo gratuita",
+        billingPeriod: "Prueba",
+        price: "0",
+        startDate,
+        endDate: addDaysToIsoDate(startDate, 9),
+        status: "Activa",
+        paymentStatus: "Prueba",
         notes: `Solicitud recibida en NUKLEO 360 el ${request.requestedAt || "fecha no disponible"}.`,
       });
     }
