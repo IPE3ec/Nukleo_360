@@ -13,6 +13,30 @@ NUKLEO 360 es el portal progresivo de IPE3 Engineering para web, Windows, Androi
 
 Control Óptico es un sistema distinto. No se deben guardar datos clínicos u operativos de ópticas en ALMA.
 
+## Flujo de punta a punta
+
+1. NUKLEO se descarga como PWA estática desde Render; Render no ejecuta el servidor Python local.
+2. Firebase Authentication verifica la cuenta. El frontend envía un ID token junto con cada operación protegida.
+3. Apps Script valida la identidad y el rol; Google Sheets guarda los datos de gestión y Firestore mantiene las licencias de aplicaciones. Algunas acciones de transición pueden pasar por FastAPI.
+4. Firebase Functions administra ciertas operaciones de cuenta y avisos push.
+5. Para gestionar el Realme, el Worker de Cloudflare comprueba origen y token Firebase y reenvía la solicitud por la conexión privada a `server.py` en 8765. La copia local de Termux es independiente del sitio Render.
+6. Control Óptico tiene frontend y backend separados y hojas privadas por óptica; no usa ALMA para fichas clínicas.
+
+## Qué hace cada proyecto
+
+- **`Nukleo_360`:** frontend principal, backend local `server.py`, código de Apps Script, Functions, Worker, pruebas y utilidades.
+- **Render:** entrega la PWA estática; no ejecuta procesos Python ni hospeda los archivos locales.
+- **Apps Script + Sheets:** autorizan y procesan operaciones de NUKLEO; Sheets es la fuente oficial para los módulos de gestión.
+- **Firestore + Functions:** licencias de aplicaciones, tokens push y operaciones de identidad/notificaciones.
+- **`server.py` (8765):** PWA local, catálogos/documentos locales, proformas, estado del Realme y control de servicios; API solo local/Tailscale.
+- **`servidor-gt` (8000) y staging (8001):** APIs FastAPI de transición/agentes con SQLite privada separada; no sustituyen Sheets ni Apps Script.
+- **`IPE3-Control_Optico` (8100 local / Render):** aplicación aparte para clínica y gestión de ópticas, con su propio Apps Script y hojas privadas.
+- **Worker Cloudflare:** acceso web autenticado al servidor local del Realme.
+- **`whatsapp-cloud-api`:** puente de webhook a los agentes de Apps Script; pendiente de despliegue y conexión.
+- **Extractor OCR:** procesamiento local de catálogos Tecnoglobal; los archivos fuente no se suben.
+
+El manual técnico, incluidas las rutas de datos y los límites de seguridad, aparece más abajo para los perfiles administrativos.
+
 ## Bitácora de cambios confirmados
 
 ### 22 de diciembre de 2026 · Puesta en marcha controlada

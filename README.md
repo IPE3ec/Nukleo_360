@@ -8,6 +8,7 @@ Portal progresivo (PWA) de IPE3 Engineering para Windows y Android, con paneles 
 
 - **Léeme primero** se amplió a bitácora central e incorpora el manual completo dentro de la vista administrativa; el botón vuelve a cargar ambos documentos.
 - Se registró el estado verificado de NUKLEO 360 (8765), producción (8000), staging (8001) y Control Óptico local (8100). Ollama (11434) continúa sin instalarse.
+- Se documentó el flujo desde el inicio de sesión hasta los backends y la responsabilidad de cada servidor/proyecto, distinguiendo la fuente oficial de datos de las APIs de transición.
 
 - Se añadió **Léeme primero** para mostrar resumen, cambios y pendientes; el documento fuente es `LEEME_PRIMERO.md` y debe actualizarse después de cada cambio funcional o despliegue.
 - Se ordenó alfabéticamente el menú y se renovó la caché estática de la PWA.
@@ -18,6 +19,38 @@ Portal progresivo (PWA) de IPE3 Engineering para Windows y Android, con paneles 
 Este documento describe el estado real del proyecto. Las partes que todavía
 requieren despliegue o autorización se indican como pendientes. La guía breve
 para usuarios está en `LEEME_PRIMERO.md`.
+
+## Flujo de extremo a extremo
+
+1. **Interfaz:** el navegador o la PWA descarga los archivos estáticos de NUKLEO 360 desde Render. Render entrega HTML, CSS, JavaScript y recursos; no ejecuta `server.py` ni conserva los datos de gestión.
+2. **Identidad:** la persona inicia sesión con Firebase Authentication. El frontend obtiene un ID token y consulta el estado de acceso; una cuenta nueva verificada puede enviar una solicitud para aprobación y asignación de rol.
+3. **Operaciones de negocio:** el frontend envía las acciones de gestión por el puente `ApiBridge.html` a Apps Script. El puente `postMessage` limita los orígenes y llama a `google.script.run`; Apps Script vuelve a validar identidad y rol antes de leer o cambiar datos. Si `nukleoApiUrl` está configurada, un conjunto limitado de acciones puede pasar por FastAPI; es una API de transición, no la fuente oficial de los datos de negocio.
+4. **Persistencia:** clientes, proyectos, actividades, equipos, gastos, productos y cotizaciones se mantienen en las hojas compartidas de Google Sheets/Apps Script. Firestore se usa para los registros de licencias de aplicaciones y otras funciones explícitas; las reglas bloquean el acceso directo del navegador. Las recompensas usan sus hojas propias.
+5. **Avisos:** Firebase Functions administra el registro de tokens push y la entrega de avisos. Apps Script decide los eventos y destinatarios autorizados. Las notificaciones dependen de la configuración y permisos del dispositivo.
+6. **Control remoto del Realme:** la interfaz de servidores envía solicitudes al Worker de Cloudflare con token Firebase. El Worker verifica origen e identidad y las reenvía por la conexión privada al servidor NUKLEO local en `127.0.0.1:8765`. El servidor acepta llamadas locales o desde Tailscale, sirve catálogos/archivos locales y expone estado y control de servicios.
+7. **Aplicación local frente a publicada:** el `server.py` del Realme sirve la copia local de la PWA y sus funciones de archivos; Render sirve otra copia estática desde el repositorio. Un cambio en GitHub no sincroniza automáticamente los archivos de Termux.
+8. **Control Óptico:** es otra aplicación y otro backend. Su usuario se autentica con Firebase; `ControlOptico.gs` valida en el servidor identidad, rol, licencia y sucursal, y guarda datos clínicos/operativos en las hojas privadas de esa óptica. NUKLEO 360 controla la licencia, pero ALMA no guarda las fichas clínicas.
+9. **WhatsApp:** el conector recibe el webhook de Meta, valida su firma, consulta el agente de Apps Script y envía la respuesta a Meta. El puente todavía no está desplegado ni conectado al número comercial.
+
+### Límites de confianza del servidor Realme
+
+`server.py` restringe sus rutas de API a conexiones locales o Tailscale, pero no valida por sí mismo el rol de Firebase. El Worker añade verificación de token para el acceso web remoto; el acceso directo por Tailscale depende de la ACL privada. La interfaz oculta controles a otros perfiles, pero eso no sustituye la barrera de red. Mantén la ACL de Tailscale restringida a dispositivos de confianza y no expongas la terminal, el servidor a la LAN, puertos del router ni Funnel.
+
+## Qué hace cada servidor y proyecto
+
+- **`Nukleo_360` (repositorio principal):** fuente del frontend PWA, `server.py`, Apps Script de NUKLEO, Firebase Functions, Worker, conector de WhatsApp, utilidades locales y pruebas.
+- **Render `corp360-admin-licencias`:** publica el frontend estático principal por HTTPS. No ejecuta servicios Python locales, no aloja documentos del Realme y no reemplaza Apps Script.
+- **`google-apps-script/`:** backend de NUKLEO. `Code.gs` enruta cotizaciones, gestión, recompensas y licencias; `Management.gs` valida acceso/roles y mantiene módulos; `Firestore.gs` accede a licencias en Firestore. Google Sheets sigue siendo la fuente oficial de datos de gestión.
+- **`functions/`:** Firebase Functions para operaciones protegidas de identidad y notificaciones push; usa Firestore para tokens. No sustituye el backend de negocio de Apps Script.
+- **`workers/nukleo-realme/`:** puerta autenticada de Cloudflare hacia el Realme. Valida el origen y el token ID Firebase antes de usar la conexión privada al puerto 8765.
+- **`server.py` en `Nukleo_360` (Realme, 8765):** sirve la PWA local; consulta el catálogo de archivos de empresa, la lectura de proformas y el catálogo de precios local; informa estado del teléfono y controla servicios. Los documentos quedan en su carpeta original. Su API solo acepta localhost/Tailscale.
+- **`servidor-gt` (Realme, 8000):** API FastAPI de agentes y transición de funciones de acceso/gestión de NUKLEO360. Usa SQLite privada separada para la transición; no es la fuente oficial de producción. Sus rutas de agentes requieren token y las rutas NUKLEO validan Firebase.
+- **`servidor-gt-staging` (Realme, 8001):** copia de ensayo de FastAPI con base privada separada; permite comprobar cambios sin escribir en la SQLite de producción. No la confundas con el backend oficial de Google Sheets/Apps Script.
+- **`IPE3-Control_Optico` (Realme, 8100 local y Render público):** frontend independiente y su archivo `ControlOptico.gs`. Atiende pacientes, agenda, recetas, laboratorio, inventario, ventas y finanzas por óptica/sucursal. Las hojas clínicas y operativas son privadas y separadas de ALMA. La publicación de cambios a `ControlOptico.gs` requiere desplegar una versión nueva de Apps Script.
+- **`extract_distributor_catalog.py`:** utilidad OCR local para candidatos del catálogo Tecnoglobal; procesa archivos de la computadora y no publica los documentos fuente.
+- **`whatsapp-cloud-api/`:** servicio webhook de WhatsApp. El código está preparado, pero el despliegue y la conexión comercial siguen pendientes.
+
+Los puertos 8000/8001 no significan que FastAPI haya reemplazado a Google Sheets. Producción y staging son componentes de transición con almacenamiento separado; conserva Apps Script/Sheets como fuente canónica hasta una migración explícita, completa y validada.
 
 ### Aplicaciones y cuentas
 
