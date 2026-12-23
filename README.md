@@ -42,8 +42,8 @@ para usuarios está en `LEEME_PRIMERO.md`.
 - El token vigente del túnel se guarda solo en
   `~/.cloudflared/ipe3-realme-server-token`.
 - El servidor de producción `servidor-gt` está activo en el puerto `8000`.
-- El staging `servidor-gt-staging` está preparado para el puerto `8001`, pero
-  respondió en el puerto `8001` con HTTP 200 en `/api/v1/health` durante la verificación del 22 de diciembre de 2026.
+- El staging `servidor-gt-staging` respondió en el puerto `8001` con HTTP 200
+  en `/api/v1/health` durante la verificación del 22 de diciembre de 2026.
 - Control Óptico local respondió en el puerto `8100` durante esa verificación;
   la publicación real usa Render para el frontend y Apps Script para el backend.
 
