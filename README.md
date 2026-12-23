@@ -2,10 +2,19 @@
 
 Portal progresivo (PWA) de IPE3 Engineering para Windows y Android, con paneles separados para administración, clientes y técnicos. Incluye seguimiento de cotizaciones, operaciones de campo y gestión interna según el perfil autorizado.
 
+## Registro de actualizaciones
+
+### 22 de diciembre de 2026
+
+- Se añadió **Léeme primero** para mostrar resumen, cambios y pendientes; el documento fuente es `LEEME_PRIMERO.md` y debe actualizarse después de cada cambio funcional o despliegue.
+- Se ordenó alfabéticamente el menú y se renovó la caché estática de la PWA.
+- Por Tailscale, NUKLEO 360 (8765), producción (8000), staging (8001) y Control Óptico local (8100) respondieron en la verificación. Ollama (11434) no está instalado en Termux.
+
 ## Estado confirmado hasta el 22 de diciembre de 2026
 
 Este documento describe el estado real del proyecto. Las partes que todavía
-requieren despliegue o autorización se indican como pendientes.
+requieren despliegue o autorización se indican como pendientes. La guía breve
+para usuarios está en `LEEME_PRIMERO.md`.
 
 ### Aplicaciones y cuentas
 
@@ -34,9 +43,9 @@ requieren despliegue o autorización se indican como pendientes.
   `~/.cloudflared/ipe3-realme-server-token`.
 - El servidor de producción `servidor-gt` está activo en el puerto `8000`.
 - El staging `servidor-gt-staging` está preparado para el puerto `8001`, pero
-  no está activo.
-- El servidor local de Control Óptico está preparado para el puerto `8100`,
-  pero la publicación real usa Render y Apps Script.
+  respondió en el puerto `8001` con HTTP 200 en `/api/v1/health` durante la verificación del 22 de diciembre de 2026.
+- Control Óptico local respondió en el puerto `8100` durante esa verificación;
+  la publicación real usa Render para el frontend y Apps Script para el backend.
 
 ### Arranque automático
 
@@ -152,8 +161,11 @@ nohup env OLLAMA_HOST=127.0.0.1:11434 ollama serve \
   >>~/ollama.log 2>&1 &
 ```
 
-El agente local usa `qwen3:1.7b`. Ollama no puede ejecutar comandos, acceder a
-archivos ni modificar datos.
+Ollama no estaba instalado en el Realme/Termux durante la verificación del
+22 de diciembre de 2026, por lo que el puerto `11434` permanece apagado y el
+modelo `qwen3:1.7b` no está disponible allí. Cuando Ollama se instale y
+configure, el agente local no debe ejecutar comandos, acceder a archivos ni
+modificar datos.
 
 ## Flujo de licencias de Control Óptico
 

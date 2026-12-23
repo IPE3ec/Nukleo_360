@@ -223,15 +223,16 @@ const NAV_LABELS = {
   users: "Usuarios",
   calendar: "Calendario",
   documents: "Documentos",
+  "read-first": "Léeme primero",
   servers: "Servidores",
   "quote-builder": "Cotizador",
   ...Object.fromEntries(Object.entries(MODULES).map(([key, value]) => [key, value.label]))
 };
 const ROLE_VIEWS = {
-  superadmin: ["dashboard", "users", "calendar", "documents", "clients", "quotes", "quote-builder", "projects", "tasks", "expenses", "equipment", "products", "development", "servers"],
-  admin: ["dashboard", "calendar", "documents", "clients", "quotes", "quote-builder", "projects", "tasks", "expenses", "equipment", "products"],
-  tecnico: ["dashboard", "calendar", "projects", "tasks", "equipment"],
-  usuario: ["dashboard", "quotes"],
+  superadmin: ["tasks", "calendar", "clients", "quotes", "quote-builder", "development", "documents", "equipment", "expenses", "read-first", "products", "projects", "dashboard", "servers", "users"],
+  admin: ["tasks", "calendar", "clients", "quotes", "quote-builder", "documents", "equipment", "expenses", "read-first", "products", "projects", "dashboard"],
+  tecnico: ["tasks", "calendar", "equipment", "read-first", "projects", "dashboard"],
+  usuario: ["quotes", "read-first", "dashboard"],
 };
 const ROLE_LABELS = {
   superadmin: "Superadministrador",
@@ -294,6 +295,9 @@ const toast = document.querySelector("#toast");
 const sidebar = document.querySelector("#sidebar");
 const notificationOverlay = document.querySelector("#notification-overlay");
 let activeView = "dashboard";
+let readFirstDocument = "";
+let readFirstDocumentLoading = false;
+let readFirstDocumentError = "";
 let currentRole = "";
 let dashboardPreviewRole = "";
 let quoteDraft = null;
@@ -4032,6 +4036,82 @@ function formatFileSize(bytes) {
   return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
 }
 
+function formatReadFirstInline(text) {
+  return escapeHtml(text).replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>").replace(/`([^`]+)`/g, "<code>$1</code>");
+}
+
+function renderReadFirstMarkdown(markdown) {
+  const blocks = [];
+  let listTag = "";
+  let listItems = [];
+  let paragraphLines = [];
+  const flushList = () => {
+    if (!listTag) return;
+    blocks.push(`<${listTag}>${listItems.map((item) => `<li>${formatReadFirstInline(item)}</li>`).join("")}</${listTag}>`);
+    listTag = "";
+    listItems = [];
+  };
+  const flushParagraph = () => {
+    if (!paragraphLines.length) return;
+    blocks.push(`<p>${paragraphLines.map(formatReadFirstInline).join(" ")}</p>`);
+    paragraphLines = [];
+  };
+  for (const line of markdown.split(/\r?\n/)) {
+    const heading = /^(#{1,6})\s+(.+)$/.exec(line);
+    const bullet = /^\s*[-*]\s+(.+)$/.exec(line);
+    const ordered = /^\s*\d+[.)]\s+(.+)$/.exec(line);
+    if (!line.trim()) { flushList(); flushParagraph(); }
+    else if (heading) {
+      flushList(); flushParagraph();
+      const level = Math.min(4, heading[1].length + 1);
+      blocks.push(`<h${level}>${formatReadFirstInline(heading[2])}</h${level}>`);
+    } else if (bullet || ordered) {
+      flushParagraph();
+      const tag = bullet ? "ul" : "ol";
+      if (listTag && listTag !== tag) flushList();
+      listTag = tag;
+      listItems.push((bullet || ordered)[1]);
+    } else { flushList(); paragraphLines.push(line.trim()); }
+  }
+  flushList(); flushParagraph();
+  return blocks.join("");
+}
+
+function renderReadFirst() {
+  const documentContent = readFirstDocument
+    ? renderReadFirstMarkdown(readFirstDocument)
+    : readFirstDocumentLoading
+      ? '<p role="status">Cargando la guía de NUKLEO 360…</p>'
+      : `<p class="read-first-error" role="alert">${escapeHtml(readFirstDocumentError || "Aún no se ha cargado la guía.")}</p>`;
+  return `
+    <div class="page-heading"><div><p class="eyebrow">GUÍA DEL SISTEMA</p><h1>Léeme primero</h1><p>Qué hace NUKLEO 360, qué está actualizado y qué sigue pendiente.</p></div></div>
+    <section class="read-first-panel" aria-label="Guía de NUKLEO 360">
+      <article class="read-first-document" aria-live="polite">${documentContent}</article>
+      <div class="read-first-actions">
+        <p role="status">${readFirstDocumentLoading ? "Cargando documento…" : readFirstDocument ? "Documento cargado desde el repositorio del proyecto." : "Si no se carga, vuelve a intentarlo."}</p>
+        <button class="button button-quiet" data-action="refresh-read-first" type="button"${readFirstDocumentLoading ? " disabled" : ""}>Actualizar este documento</button>
+      </div>
+    </section>`;
+}
+
+async function loadReadFirstDocument(force = false) {
+  if (readFirstDocumentLoading || (readFirstDocument && !force)) return;
+  readFirstDocumentLoading = true;
+  readFirstDocumentError = "";
+  try {
+    const response = await fetch("./LEEME_PRIMERO.md", { cache: force ? "reload" : "no-cache" });
+    if (!response.ok) throw new Error(`El servidor respondió ${response.status}.`);
+    const markdown = await response.text();
+    if (!markdown.trim()) throw new Error("El documento está vacío.");
+    readFirstDocument = markdown;
+  } catch (error) {
+    readFirstDocumentError = `No se pudo cargar el documento: ${error.message}`;
+  } finally {
+    readFirstDocumentLoading = false;
+    if (activeView === "read-first") render();
+  }
+}
+
 function renderDocuments() {
   if (companyCatalogError) {
     return `
@@ -4374,13 +4454,16 @@ function render(query = "") {
       ? renderCalendar()
     : activeView === "documents"
       ? renderDocuments()
+    : activeView === "read-first"
+      ? renderReadFirst()
     : activeView === "quote-builder"
       ? renderQuoteBuilder()
       : activeView === "development"
         ? renderDevelopment(query)
       : renderModule(activeView, query);
   document.querySelector("#add-button").hidden =
-    ["dashboard", "users", "documents", "calendar", "quote-builder"].includes(activeView) || !canWriteModule(activeView);
+    ["dashboard", "users", "documents", "read-first", "calendar", "quote-builder"].includes(activeView) || !canWriteModule(activeView);
+  if (activeView === "read-first") void loadReadFirstDocument();
   closeMobileNavigation();
 }
 
@@ -4626,6 +4709,10 @@ window.setInterval(() => {
 content.addEventListener("click", (event) => {
   const target = event.target.closest("[data-view], [data-action]");
   if (!target) return;
+  if (target.dataset.action === "refresh-read-first") {
+    void loadReadFirstDocument(true);
+    return;
+  }
   if (target.dataset.action === "confirm-server-command") {
     const command = serverCommandPending;
     serverCommandPending = "";
