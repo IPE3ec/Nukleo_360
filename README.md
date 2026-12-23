@@ -216,7 +216,9 @@ modificar datos.
 9. El backend permite una licencia única, activa, vigente y con recursos válidos si está pagada o si es una demo gratuita válida.
 10. Al pasar el décimo día de la demo, el backend bloquea el acceso. Para renovar, el superadministrador cambia la licencia al plan mensual o anual, registra el precio acordado y confirma el pago.
 
-La demo empieza al guardar la licencia activa, no al primer registro. El sistema todavía no crea automáticamente la carpeta, las hojas o el proyecto Apps Script; esos recursos deben estar listos antes de activar el acceso. La propiedad acordada para la futura automatización es la cuenta Google de cada óptica, por lo que la creación necesitará el consentimiento OAuth de esa cuenta. No se deben usar hojas compartidas entre ópticas para datos reales de pacientes.
+La demo empieza al guardar la licencia activa, no al primer registro. En la solicitud, el nombre comercial, responsable, teléfono y correo se reciben desde Control Óptico; el correo es la cuenta verificada de Firebase y no debe inventarse ni crearse desde NUKLEO. En el formulario, esos datos quedan precargados y protegidos contra cambios al preparar la licencia. La aplicación se fija en **IPE3 Control Óptico**.
+
+El sistema todavía no crea automáticamente la carpeta, las hojas o el proyecto Apps Script, por lo que tampoco puede generar sus URLs reales. Hoy deben existir recursos privados de esa óptica; al proporcionar sus IDs o enlaces, NUKLEO valida los valores. La futura autorización OAuth de Google permitirá crear los recursos y obtener los enlaces reales bajo la cuenta de la óptica. No se deben usar hojas compartidas entre ópticas para datos reales de pacientes.
 
 ## Arquitectura prevista para Apps Script por óptica
 
@@ -250,11 +252,9 @@ Cloud.
 
 ### Campos del formulario de licencia
 
-- Aplicación: fijo en `IPE3 Control Óptico`, no editable.
-- Cliente/óptica: se llena desde la solicitud y no debe modificarse.
-- Persona de contacto: se llena desde la solicitud.
-- Correo de acceso: se llena desde la solicitud.
-- Teléfono: se llena desde la solicitud.
+- Aplicación: fijo en `IPE3 Control Óptico`, no editable en el frontend ni aceptado diferente por el backend.
+- Cliente/óptica, persona de contacto, correo y teléfono: se toman de la solicitud y quedan no editables al preparar la licencia.
+- Correo de acceso: es la dirección verificada que el cliente usó para iniciar sesión; no se genera una cuenta de correo nueva.
 - `opticaId`, carpeta, hojas y URL: se completan al crear el proyecto.
 - Plan, precio, fechas, estado y pago: los administra el superadministrador.
 

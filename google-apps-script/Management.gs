@@ -1299,6 +1299,9 @@ function normalizeAlmaManagementRecord_(module, input) {
     }
   });
   if (module === "development") {
+    if (record.application !== "IPE3 Control Óptico") {
+      throw new Error("La aplicación de este módulo está fijada en IPE3 Control Óptico.");
+    }
     const ranges = {
       "Básico / Emprendedor": { min: 240, max: 300 },
       "Profesional / Estándar": { min: 380, max: 480 },

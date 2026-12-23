@@ -1,6 +1,6 @@
 # Léeme primero · Bitácora central de NUKLEO 360
 
-**Última actualización:** 22 de diciembre de 2026. Esta pestaña reúne el registro de cambios, la guía general, el estado operativo y los pendientes. El manual técnico completo se muestra más abajo para administración y superadministración.
+**Última actualización:** 23 de diciembre de 2026. Esta pestaña reúne el registro de cambios, la guía general, el estado operativo y los pendientes. El manual técnico completo se muestra más abajo para administración y superadministración.
 
 ## Qué es y qué hace NUKLEO 360
 
@@ -38,6 +38,12 @@ Control Óptico es un sistema distinto. No se deben guardar datos clínicos u op
 El manual técnico, incluidas las rutas de datos y los límites de seguridad, aparece más abajo para los perfiles administrativos.
 
 ## Bitácora de cambios confirmados
+
+### 23 de diciembre de 2026 · Datos de licencia protegidos
+
+- En el formulario de Desarrollo, la aplicación queda fija en **IPE3 Control Óptico**; el frontend la impone y Apps Script rechaza otra aplicación.
+- Al preparar la licencia desde una solicitud, cliente, responsable, correo verificado y teléfono se completan con los datos recibidos y quedan de solo lectura.
+- El correo no se genera: es la cuenta verificada del cliente. Las URLs reales de Drive, hojas y Apps Script solo se obtendrán cuando se implemente la provisión OAuth bajo la cuenta Google de la óptica; no se crean ni se simulan en este cambio.
 
 ### 22 de diciembre de 2026 · Licencias demo y renovación
 

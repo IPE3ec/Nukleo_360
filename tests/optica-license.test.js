@@ -121,6 +121,26 @@ test("legacy annual prices normalize without changing the stored plan", () => {
   assert.equal(record.annualPrice, 240);
 });
 
+test("development licenses reject attempts to change the application", () => {
+  const context = createContext();
+  assert.throws(() => context.normalizeAlmaManagementRecord_("development", {
+    application: "Otra aplicación",
+    customer: "Óptica Uno",
+    opticaId: "optica_uno",
+    email: "uno@example.com",
+    plan: "Básico / Emprendedor",
+    billingPeriod: "Anual",
+    price: 240,
+    status: "Pendiente de pago",
+    paymentStatus: "Pendiente",
+    startDate: "2026-12-22",
+    endDate: "2027-12-21",
+    driveFolderId: "folder_id_1234567890",
+    clinicalSpreadsheetId: "clinical_spreadsheet_id_123456",
+    operationsSpreadsheetId: "operations_spreadsheet_id_123456",
+  }), /fijada en IPE3 Control Óptico/);
+});
+
 test("monthly subscriptions accept an explicitly approved price", () => {
   const context = createContext();
   const record = context.normalizeAlmaManagementRecord_("development", {

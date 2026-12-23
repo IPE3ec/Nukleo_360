@@ -196,7 +196,7 @@ const MODULES = {
     description: "Administra las demos y licencias mensuales o anuales de las aplicaciones desarrolladas.",
     icon: "⌘",
     fields: [
-      { key: "application", label: "Aplicación", required: true, default: "IPE3 Control Óptico" },
+      { key: "application", label: "Aplicación", required: true, default: "IPE3 Control Óptico", readOnly: true, hint: "Aplicación fija de esta sección." },
       { key: "customer", label: "Cliente / óptica", required: true },
       { key: "opticaId", label: "ID de la óptica en Control Óptico", required: true, hint: "Identificador usado en sus enlaces, por ejemplo optica_ID_DE_EJEMPLO." },
       { key: "driveFolderId", label: "Carpeta Drive clínica (URL o ID)", required: true, hint: "Carpeta privada de esta óptica; el Apps Script desplegado debe tener permiso de edición." },
@@ -4529,7 +4529,7 @@ function render(query = "") {
   closeMobileNavigation();
 }
 
-function openModal(record = null) {
+function openModal(record = null, options = {}) {
   if (!canWriteModule(activeView)) {
     notify("Tu perfil no tiene permiso para modificar este módulo.", true);
     return;
@@ -4546,8 +4546,10 @@ function openModal(record = null) {
   const visibleFields = currentRole === "usuario"
     ? currentModule.fields.filter((field) => !["code", "amount", "status"].includes(field.key))
     : currentModule.fields;
+  const readOnlyFields = new Set(options.readOnlyFields || []);
   formFields.innerHTML = visibleFields.map((field) => {
     const id = `field-${field.key}`;
+    const readOnly = field.readOnly === true || readOnlyFields.has(field.key);
     const value = record?.[field.key] ??
     (field.legacyKey ? record?.[field.legacyKey] : null) ??
       field.default ??
@@ -4555,14 +4557,15 @@ function openModal(record = null) {
         field.type === "date" && field.key === "date" ? new Date().toISOString().slice(0, 10) : "");
     let control;
     if (field.type === "select") {
-      control = `<select class="field-control" id="${id}" name="${field.key}" ${field.required ? "required" : ""}><option value="">Selecciona...</option>${field.options.map((option) => `<option value="${escapeHtml(option)}" ${value === option ? "selected" : ""}>${escapeHtml(option)}</option>`).join("")}</select>`;
+      control = `<select class="field-control" id="${id}" name="${field.key}" ${field.required ? "required" : ""} ${readOnly ? "disabled" : ""}><option value="">Selecciona...</option>${field.options.map((option) => `<option value="${escapeHtml(option)}" ${value === option ? "selected" : ""}>${escapeHtml(option)}</option>`).join("")}</select>${readOnly ? `<input type="hidden" name="${field.key}" value="${escapeHtml(value)}">` : ""}`;
     } else if (field.type === "textarea") {
-      control = `<textarea class="field-control" id="${id}" name="${field.key}" rows="3">${escapeHtml(value)}</textarea>`;
+      control = `<textarea class="field-control" id="${id}" name="${field.key}" rows="3" ${readOnly ? "readonly aria-readonly=\"true\"" : ""}>${escapeHtml(value)}</textarea>`;
     } else {
       const codePattern = field.key === "code" ? 'pattern="[A-Za-z0-9._-]{1,100}" title="Usa letras, números, punto, guion o guion bajo."' : "";
-      control = `<input class="field-control" id="${id}" name="${field.key}" type="${field.type || "text"}" value="${escapeHtml(value)}" ${field.options ? `list="${id}-options"` : ""} ${field.maxLength ? `maxlength="${field.maxLength}"` : ""} ${field.required ? "required" : ""} ${field.min ? `min="${field.min}"` : ""} ${field.step ? `step="${field.step}"` : ""} ${field.type === "number" ? 'inputmode="decimal"' : ""} ${codePattern}>${field.options ? `<datalist id="${id}-options">${field.options.map((option) => `<option value="${escapeHtml(option)}">`).join("")}</datalist>` : ""}`;
+      control = `<input class="field-control" id="${id}" name="${field.key}" type="${field.type || "text"}" value="${escapeHtml(value)}" ${field.options ? `list="${id}-options"` : ""} ${field.maxLength ? `maxlength="${field.maxLength}"` : ""} ${field.required ? "required" : ""} ${field.min ? `min="${field.min}"` : ""} ${field.step ? `step="${field.step}"` : ""} ${field.type === "number" ? 'inputmode="decimal"' : ""} ${readOnly ? "readonly aria-readonly=\"true\"" : ""} ${codePattern}>${field.options ? `<datalist id="${id}-options">${field.options.map((option) => `<option value="${escapeHtml(option)}">`).join("")}</datalist>` : ""}`;
     }
-    return `<div class="form-field ${field.full ? "full-width" : ""}"><label for="${id}">${escapeHtml(field.label)}${field.required ? " *" : ""}</label>${control}${field.hint ? `<small class="field-hint">${escapeHtml(field.hint)}</small>` : ""}</div>`;
+    const hint = field.hint || (readOnly ? "Dato tomado de la solicitud verificada; no editable aquí." : "");
+    return `<div class="form-field ${field.full ? "full-width" : ""}"><label for="${id}">${escapeHtml(field.label)}${field.required ? " *" : ""}</label>${control}${hint ? `<small class="field-hint">${escapeHtml(hint)}</small>` : ""}</div>`;
   }).join("");
   modalOverlay.hidden = false;
   document.body.style.overflow = "hidden";
@@ -4644,6 +4647,7 @@ async function handleSubmit(event) {
     const formValues = Object.fromEntries(new FormData(recordForm).entries());
     const existing = editingRecordId ? data[moduleKey].find((record) => record.id === editingRecordId) : null;
     const record = { ...existing, ...formValues, id: existing?.id || newId(), createdAt: existing?.createdAt || new Date().toISOString(), updatedAt: new Date().toISOString() };
+    if (moduleKey === "development") record.application = "IPE3 Control Óptico";
     if (moduleKey === "development" && record.plan === "Demo gratuita" && !existing) {
       record.startDate = quoteLocalDate();
       record.endDate = addDaysToIsoDate(record.startDate, 9);
@@ -4884,7 +4888,7 @@ content.addEventListener("click", (event) => {
         status: "Activa",
         paymentStatus: "Prueba",
         notes: `Solicitud recibida en NUKLEO 360 el ${request.requestedAt || "fecha no disponible"}.`,
-      });
+      }, { readOnlyFields: ["customer", "contactName", "email", "phone"] });
     }
   }
   if (target.dataset.action === "refresh-access-users") void loadAccessUsers();
