@@ -1537,7 +1537,8 @@ function handleControlOpticoLicenseRequest_(data) {
   }
   if (license.startDate > today) return { success: true, licensed: false, reason: "not_yet_valid" };
   if (license.endDate < today) {
-    return { success: true, licensed: false, reason: isTrial ? "trial_expired" : "expired" };
+    if (isTrial) return { success: true, licensed: false, reason: "trial_expired" };
+    return { success: true, licensed: false, reason: "expired" };
   }
   const folderId = extractGoogleDriveFolderId_(license.driveFolderId);
   if (!folderId) return { success: true, licensed: false, reason: "drive_folder_missing" };
