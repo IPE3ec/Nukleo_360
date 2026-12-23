@@ -2,6 +2,246 @@
 
 Portal progresivo (PWA) de IPE3 Engineering para Windows y Android, con paneles separados para administración, clientes y técnicos. Incluye seguimiento de cotizaciones, operaciones de campo y gestión interna según el perfil autorizado.
 
+## Estado confirmado hasta el 22 de diciembre de 2026
+
+Este documento describe el estado real del proyecto. Las partes que todavía
+requieren despliegue o autorización se indican como pendientes.
+
+### Aplicaciones y cuentas
+
+- La cuenta autorizada para infraestructura IPE3 es `ipe3ecuador@gmail.com`.
+- `data.opticasgm@gmail.com` es una cuenta de prueba de Control Óptico.
+- El frontend de NUKLEO360 se publica en
+  `https://corp360-admin-licencias.onrender.com`.
+- El frontend de Control Óptico se publica en
+  `https://corp360-opticas.onrender.com`.
+- La cuenta de prueba ya inició sesión en Control Óptico y abrió la licencia
+  existente `Opticas_GM_CO_IPE3_0001-2027`.
+- `ALMA` pertenece al backend de IPE3/NUKLEO360. No se debe usar como hoja
+  clínica ni como hoja operativa de una óptica.
+
+### Servidor Realme
+
+- `~/server-projects/Nukleo_360/server.py` está instalado y activo en el
+  puerto `8765`.
+- `/api/server/status` responde HTTP 200 por Tailscale.
+- La pestaña **NUKLEO360 → Servidores** muestra memoria, almacenamiento,
+  temperatura, procesos y el puerto `8765`.
+- El túnel nombrado `ipe3-realme-server` está conectado en Cloudflare.
+- El Worker `nukleo-realme.ipe3ecuador.workers.dev` devuelve el estado del
+  servidor con autorización Firebase y CORS.
+- El token vigente del túnel se guarda solo en
+  `~/.cloudflared/ipe3-realme-server-token`.
+- El servidor de producción `servidor-gt` está activo en el puerto `8000`.
+- El staging `servidor-gt-staging` está preparado para el puerto `8001`, pero
+  no está activo.
+- El servidor local de Control Óptico está preparado para el puerto `8100`,
+  pero la publicación real usa Render y Apps Script.
+
+### Arranque automático
+
+- La computadora tiene el servicio de usuario
+  `realme-nukleo-autostart.service`, habilitado con `linger`.
+- El script `~/.local/bin/realme-nukleo-watchdog.sh` verifica el puerto `8765`
+  y ejecuta el arranque por Termux si el servidor está caído.
+- Se verificó con un reinicio real: después de reconectar el USB, el servidor
+  volvió a responder HTTP 200.
+- Esta solución depende de que el PC esté encendido y el cable USB conectado.
+- El arranque exclusivamente desde el teléfono mediante Termux:Boot todavía
+  no se considera resuelto en este ColorOS.
+
+### Control Óptico
+
+- El frontend publicado está actualizado.
+- El backend activo de Apps Script todavía necesita confirmar/cargar el
+  `ControlOptico.gs` actualizado antes de probar registros nuevos.
+- El proyecto local `~/server-projects/IPE3-Control_Optico` contiene el
+  frontend y `ControlOptico.gs`; no debe confundirse con ALMA.
+- La licencia actual de la cuenta de prueba permite abrir el dashboard.
+- El flujo de registro nuevo sigue bloqueado hasta publicar el backend
+  actualizado que reconoce `registerOpticaProfile`.
+
+## Proyectos alojados en el Realme
+
+### `server-projects/Nukleo_360`
+
+- Proyecto principal de NUKLEO360.
+- Contiene el frontend PWA, `server.py`, Apps Script, Functions y pruebas.
+- `server.py` escucha en `8765` y permite control remoto desde NUKLEO360.
+- Contiene el catálogo local, documentos y utilidades de OCR.
+- No reemplaza Apps Script: Google Sheets sigue siendo la fuente oficial de
+  datos de negocio.
+
+### `server-projects/servidor-gt`
+
+- API FastAPI de producción en el puerto `8000`.
+- Contiene el panel de agentes y la API de transición de NUKLEO360.
+- Usa SQLite privada para pruebas de acceso, roles y importación no destructiva.
+- No es la fuente oficial de datos de producción.
+- El token se guarda en `~/.local/share/servidor-gt/api-token`.
+
+### `server-projects/servidor-gt-staging`
+
+- Copia de staging del FastAPI preparada para el puerto `8001`.
+- Se usa para pruebas sin alterar el servidor de producción.
+- Actualmente no está activo.
+
+### `server-projects/IPE3-Control_Optico`
+
+- Frontend de Control Óptico y archivo `ControlOptico.gs`.
+- Puede servirse localmente en el puerto `8100`.
+- La publicación real usa Render para el frontend y Apps Script para el
+  backend.
+- No contiene datos clínicos ni hojas de producción.
+
+## Cómo activar los servicios
+
+Todos los comandos se ejecutan dentro de Termux.
+
+### NUKLEO360 local
+
+```sh
+cd ~/server-projects/Nukleo_360
+nohup python3 server.py >>~/nukleo360-local.log 2>&1 &
+```
+
+Verificar:
+
+```sh
+curl -sS http://127.0.0.1:8765/api/server/status
+```
+
+### Servidor de producción
+
+```sh
+cd ~/server-projects/servidor-gt
+nohup env SERVER_API_TOKEN="$(cat ~/.local/share/servidor-gt/api-token)" \
+  python3 -m uvicorn core_orquestador.main:app \
+  --host 100.95.106.61 --port 8000 \
+  >>~/servidor8000.log 2>&1 &
+```
+
+### Servidor staging
+
+```sh
+cd ~/server-projects/servidor-gt-staging
+nohup python3 -m uvicorn core_orquestador.main:app \
+  --host 100.95.106.61 --port 8001 \
+  >>~/servidor-gt-staging-8001.log 2>&1 &
+```
+
+### Control Óptico local
+
+```sh
+nohup python3 -m http.server 8100 --bind 0.0.0.0 \
+  --directory ~/server-projects/IPE3-Control_Optico \
+  >>~/control_optico.log 2>&1 &
+```
+
+### Túnel Cloudflare
+
+```sh
+nohup env TUNNEL_TOKEN="$(cat ~/.cloudflared/ipe3-realme-server-token)" \
+  cloudflared tunnel run >>~/.local/state/nukleo360/cloudflared.log 2>&1 &
+```
+
+### Ollama
+
+```sh
+nohup env OLLAMA_HOST=127.0.0.1:11434 ollama serve \
+  >>~/ollama.log 2>&1 &
+```
+
+El agente local usa `qwen3:1.7b`. Ollama no puede ejecutar comandos, acceder a
+archivos ni modificar datos.
+
+## Flujo de licencias de Control Óptico
+
+1. La óptica se registra en Control Óptico y confirma el correo de Firebase.
+2. Control Óptico envía `registerOpticaProfile` al backend de NUKLEO360.
+3. NUKLEO360 registra la solicitud en `ALMA_Solicitudes_Opticas`.
+4. El superadministrador abre **Desarrollo → Solicitudes nuevas de óptica**.
+5. El botón **Preparar licencia** abre el formulario de la licencia.
+6. El superadministrador define plan, precio, fechas, estado y pago.
+7. La licencia vigente se guarda en `almaLicenses` de Firestore.
+8. Control Óptico consulta la licencia por correo e `opticaId`.
+9. Solo se permite acceso si existe una licencia única, activa, pagada,
+   vigente y con carpeta y hojas válidas.
+
+El formulario actual prepara el registro manualmente. La creación automática
+de carpeta, hojas y proyecto Apps Script todavía está pendiente.
+
+## Arquitectura prevista para Apps Script por óptica
+
+La opción segura para que cada óptica tenga su propio proyecto Apps Script es:
+
+1. El usuario de la óptica inicia sesión con su cuenta Google.
+2. NUKLEO360 solicita autorización OAuth para crear proyectos Apps Script.
+3. La cuenta de la óptica autoriza los alcances necesarios.
+4. El navegador crea un proyecto Apps Script bajo esa cuenta.
+5. Se copia `ControlOptico.gs` al proyecto.
+6. Se crea una carpeta Drive privada de la óptica.
+7. Se crean las hojas clínica y operativa con encabezados iniciales.
+8. Se despliega una Web App con acceso público al endpoint.
+9. NUKLEO360 guarda `opticaId`, carpeta, hojas y URL del proyecto.
+
+NUKLEO360 no puede crear un proyecto Apps Script bajo otro correo sin el
+consentimiento OAuth de ese correo. La creación automática requiere una
+pantalla de consentimiento OAuth y un cliente OAuth configurado en Google
+Cloud.
+
+### Datos que debe guardar el proyecto de la óptica
+
+- `opticaId`
+- Carpeta Drive clínica
+- ID de la hoja de historias clínicas
+- ID de la hoja de operaciones
+- Correo del administrador
+- Persona de contacto
+- Teléfono
+- URL del despliegue del backend
+
+### Campos del formulario de licencia
+
+- Aplicación: fijo en `IPE3 Control Óptico`, no editable.
+- Cliente/óptica: se llena desde la solicitud y no debe modificarse.
+- Persona de contacto: se llena desde la solicitud.
+- Correo de acceso: se llena desde la solicitud.
+- Teléfono: se llena desde la solicitud.
+- `opticaId`, carpeta, hojas y URL: se completan al crear el proyecto.
+- Plan, precio, fechas, estado y pago: los administra el superadministrador.
+
+## Pendiente antes de producción
+
+1. Publicar una nueva versión de `ControlOptico.gs` en Apps Script.
+2. Confirmar `FIREBASE_WEB_API_KEY`, `NUKLEO_API_URL` y
+   `CONTROL_OPTICO_LICENSE_SECRET`.
+3. Crear una cuenta de prueba nueva y probar el registro completo.
+4. Crear una licencia demo de 10 días en NUKLEO360.
+5. Probar el bloqueo al vencer el día 10 y el periodo de cortesía.
+6. Probar el pago y la activación de la licencia anual sobre la misma óptica.
+7. Crear copias QA aisladas de las hojas clínica y operativa.
+8. Crear el cliente OAuth de Google para la autorización por óptica.
+9. Implementar la pantalla de consentimiento OAuth para crear el proyecto
+   Apps Script bajo el correo de la óptica.
+10. Crear carpeta, hojas y encabezados iniciales para cada nueva óptica.
+11. Guardar la URL del proyecto y los IDs en la licencia de NUKLEO360.
+12. Confirmar que el Apps Script se ejecuta como la cuenta autorizada de
+    IPE3 Engineering y puede editar ambas hojas.
+13. Desactivar los despliegues antiguos de Apps Script.
+14. Resolver el arranque automático solo desde el teléfono, sin depender del PC.
+
+## Precauciones
+
+- No guardar tokens, claves de servicio, contraseñas ni secretos en Git,
+  archivos públicos, `config.js`, HTML o conversaciones.
+- No usar ALMA como hoja clínica u operativa de Control Óptico.
+- No usar datos reales de pacientes en QA.
+- Antes de cambiar el backend, exportar copias privadas de las hojas.
+- No borrar el respaldo TAR original hasta verificar la migración completa.
+- No reiniciar el teléfono sin confirmación explícita.
+- No abrir puertos del router ni usar Tailscale Funnel.
+
 ## Publicación en Render
 
 El archivo `render.yaml` configura NUKLEO 360 como **Render Static Site** con el nombre sugerido `corp360-admin-licencias`. Al crear el Blueprint desde este repositorio y la rama `main`, Render publica el frontend en una URL HTTPS `onrender.com`; el nombre exacto depende de su disponibilidad. Los Static Sites gratuitos no se duermen, así que no tienen el arranque en frío de los Web Services. Render solo aloja archivos estáticos: las operaciones de gestión y las licencias siguen pasando por Apps Script y Firestore.
