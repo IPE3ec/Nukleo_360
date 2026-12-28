@@ -1,5 +1,5 @@
 window.ALMA_CONFIG = {
-  appVersion: "v1.0.2",
+  appVersion: "v1.0.3",
   serverControlUrl: "https://nukleo-realme.ipe3ecuador.workers.dev",
   nukleoApiUrl: "",
   apiUrl: "https://script.google.com/macros/s/AKfycbzeuvqcbPkwlYrZqYB25YjPwtV90UAg-06eekAFOJb6lHOzPRnWBrLVWAPaJXleM5hUYw/exec",
