@@ -2461,7 +2461,7 @@ function renderModule(key, query = "") {
       <label class="client-filter"><span>Registro desde</span><input class="search-input client-date-filter" id="client-date-from-filter" type="date" aria-label="Fecha de registro desde" value="${escapeHtml(clientDateFromFilter)}"></label>
       <label class="client-filter"><span>hasta</span><input class="search-input client-date-filter" id="client-date-to-filter" type="date" aria-label="Fecha de registro hasta" value="${escapeHtml(clientDateToFilter)}"></label>
       ${hasClientFilters ? '<button class="button button-quiet" data-action="clear-client-filters" type="button">Limpiar filtros</button>' : ""}` : ""}
-      ${key === "products" && isLocalCatalogRuntime() ? '<button class="button button-quiet product-import-button" data-action="refresh-product-catalog" type="button">Actualizar catálogo OCR</button><button class="button button-quiet product-import-button" data-action="import-product-catalog" type="button">Importar listos a Sheets</button>' : ""}
+      ${key === "clients" && canEditRecords ? '<button class="button button-quiet danger" data-action="delete-selected-clients" type="button">Eliminar seleccionados</button>' : ""}
       <span class="record-count">${recordCount}</span>
     </div>
     ${key === "products" ? `${renderProductOverview()}${renderProductWorkspace()}` : ""}
@@ -2469,7 +2469,7 @@ function renderModule(key, query = "") {
       <table class="records-table">
         <thead><tr>${module.columns.map((column) => `<th scope="col">${escapeHtml(column.label)}</th>`).join("")}${tableActionsHeader}</tr></thead>
         <tbody>
-          ${records.length ? records.map((record) => `<tr data-record-id="${escapeHtml(record.id)}">${module.columns.map((column) => `<td class="${column.primary ? "primary-cell" : ""}">${renderCell(record, column)}</td>`).join("")}${canEditRecords ? `<td><div class="row-actions"><button class="text-button" data-action="edit" data-id="${escapeHtml(record.id)}" type="button">Editar</button>${key === "quotes" ? "" : `<button class="text-button danger" data-action="delete" data-id="${escapeHtml(record.id)}" type="button">Eliminar</button>`}</div></td>` : ""}</tr>`).join("") : `<tr><td class="table-empty" colspan="${module.columns.length + (canEditRecords ? 1 : 0)}">${normalizedQuery || hasClientFilters ? "No se encontraron coincidencias con estos filtros." : currentRole === "usuario" ? "Aún no hay cotizaciones asociadas a tu correo. Envía una solicitud nueva y el equipo IPE3 la revisará." : key === "products" ? "Aún no hay productos aprobados en Google Sheets. Revisa los candidatos locales arriba o agrega un producto manualmente." : `Todavía no hay ${escapeHtml(module.label.toLocaleLowerCase("es"))}. Usa “Nuevo ${escapeHtml(module.singular)}” para agregar el primero.`}</td></tr>`}
+          ${records.length ? records.map((record) => `<tr data-record-id="${escapeHtml(record.id)}">${key === "clients" && canEditRecords ? `<td><input type="checkbox" class="client-select" data-id="${escapeHtml(record.id)}" aria-label="Seleccionar cliente"></td>` : ""}${module.columns.map((column) => `<td class="${column.primary ? "primary-cell" : ""}">${renderCell(record, column)}</td>`).join("")}${canEditRecords ? `<td><div class="row-actions"><button class="text-button" data-action="edit" data-id="${escapeHtml(record.id)}" type="button">Editar</button>${key === "quotes" ? "" : `<button class="text-button danger" data-action="delete" data-id="${escapeHtml(record.id)}" type="button">Eliminar</button>`}</div></td>` : ""}</tr>`).join("") : `<tr><td class="table-empty" colspan="${module.columns.length + (canEditRecords ? 1 : 0) + (key === "clients" && canEditRecords ? 1 : 0)}">${normalizedQuery || hasClientFilters ? "No se encontraron coincidencias con estos filtros." : currentRole === "usuario" ? "Aún no hay cotizaciones asociadas a tu correo. Envía una solicitud nueva y el equipo IPE3 la revisará." : key === "products" ? "Aún no hay productos aprobados en Google Sheets. Revisa los candidatos locales arriba o agrega un producto manualmente." : `Todavía no hay ${escapeHtml(module.label.toLocaleLowerCase("es"))}. Usa “Nuevo ${escapeHtml(module.singular)}” para agregar el primero.`}</td></tr>`}
         </tbody>
       </table>
     </div>
@@ -5205,6 +5205,26 @@ content.addEventListener("click", async (event) => {
     openModal(data[activeView].find((record) => record.id === target.dataset.id));
   }
   if (target.dataset.action === "delete") deleteRecord(target.dataset.id, target);
+  if (target.dataset.action === "delete-selected-clients") {
+    const selected = [...document.querySelectorAll(".client-select:checked")].map(cb => cb.dataset.id);
+    if (!selected.length) { notify("Selecciona al menos un cliente.", true); return; }
+    if (!window.confirm(`¿Eliminar ${selected.length} cliente(s)? Esta acción no se puede deshacer.`)) return;
+    showSystemLoading("Eliminando clientes...", "NUKLEO 360 está actualizando la información");
+    let count = 0;
+    for (const id of selected) {
+      try {
+        await managementRequest("delete", { module: "clients", id });
+        data.clients = data.clients.filter(c => c.id !== id);
+        count++;
+      } catch (e) {
+        notify(`Error al eliminar ${id}: ${e.message}`, true);
+      }
+    }
+    hideSystemLoading();
+    render(document.querySelector("#record-search")?.value || "");
+    notify(`${count} cliente(s) eliminado(s).`);
+    return;
+  }
   if (target.dataset.action === "server-refresh") {
     void loadServerStatus();
   }
