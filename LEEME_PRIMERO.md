@@ -48,6 +48,27 @@ El manual técnico, incluidas las rutas de datos y los límites de seguridad, ap
 
 ## Bitácora de cambios confirmados
 
+### 28 de diciembre de 2026 · Servidores, SQL Server y registro SRI de cédulas
+
+- Se corrigió el fallo de `os.getloadavg()` en Android/Termux que impedía que `/api/server/status` respondiera (la función no existe en Termux; ahora devuelve `null`).
+- Se agregó la pestaña **SQL Server** para superadministradores con:
+  - Importador de padrón SRI en formato CSV (modos **Añadir** y **Reemplazar**). Los registros se acumulan sin borrar los existentes.
+  - Búsqueda de cédulas/RUC por identificación (10 dígitos de cédula o 13 de RUC) con resultados en tabla.
+  - Tarjetas de estado: conectado/sin datos, total de registros en base.
+- La base de datos PostgreSQL `sri_registry` en el teléfono ahora solo almacena: RUC, nombres (razón social), provincia, ciudad y parroquia. Se eliminaron campos innecesarios (dirección, teléfono, correo, establecimiento, estado del contribuyente, clase, tipo).
+- El importador (`import-sri.cjs`) se actualizó para insertar solo los campos necesarios.
+- La migración SQL (`001_sri_registry.sql`) se simplificó en consecuencia.
+- La pestaña **Servidores** se rediseñó: batería, temperatura CPU, memoria, almacenamiento, puertos activos (con indicador verde/rojo), y botones de reinicio de servicios.
+- Se corrigió el auto-recargado agresivo del Service Worker que interrumpía las importaciones largas: ahora muestra un badge "¡Actualización disponible!" y el usuario decide cuándo actualizar.
+- Se agregó un badge de versión (`NUKLEO 360 · v1.0.1`) en la esquina inferior derecha.
+- El Service Worker ahora no intercepta peticiones de navegación (HTML), permitiendo que el login cargue siempre desde la red.
+- Se corrigió el error `Unexpected identifier 'currentUser'` al hacer `loadSqlServerStatus` y el handler de clic `async`.
+- Se agregó el endpoint `/api/server/registry-count` para consultar el total de registros en la base.
+- Se agregó el endpoint `/api/server/lookup` para buscar cédulas/RUC por identificación.
+- Se corrigió `registry-lookup.js` y `server.cjs` en Control Óptico para que funcionen con el esquema simplificado de la base de datos.
+- Total acumulado en la base de datos: más de 3.25 millones de registros (Pichincha, Cotopaxi, Cañar, Bolívar, Azuay y otros).
+
+
 ### 23 de diciembre de 2026 · Solicitudes y provisión de licencias
 
 - Se confirmó el flujo extremo a extremo de solicitudes: una cuenta registrada y verificada en Firebase de Control Óptico envía `registerOpticaProfile`, NUKLEO 360 registra la solicitud y genera una notificación visible en **Desarrollo → Solicitudes nuevas de óptica**.
@@ -102,12 +123,13 @@ Este flujo objetivo todavía requiere definir el proveedor de identidad y el mec
 
 ## Estado operativo confirmado
 
-Última comprobación registrada: 22 de diciembre de 2026, mediante la red privada Tailscale.
+Última comprobación registrada: 28 de diciembre de 2026, mediante la red privada Tailscale.
 
 - NUKLEO 360 local — puerto **8765**: activo.
 - Servidor de producción — puerto **8000**: activo.
 - Servidor staging — puerto **8001**: activo.
 - Control Óptico local — puerto **8100**: activo.
+- Registro SRI (PostgreSQL + API Node) — puerto **3100**: activo (base `sri_registry`, más de 3.25 millones de registros).
 - Ollama — puerto **11434**: no disponible; ejecutable no instalado.
 - El frontend web de NUKLEO se sirve por Render; las actualizaciones fuente se mantienen en GitHub. La copia local del Realme es una instalación separada y no se sincroniza automáticamente por editar el repositorio.
 
