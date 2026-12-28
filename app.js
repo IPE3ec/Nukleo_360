@@ -2397,7 +2397,11 @@ function renderCell(record, column) {
     const pdfs = record.pdfs || record.fuente_pdf || [];
     const list = Array.isArray(pdfs) ? pdfs : [];
     if (!list.length) return "<span style='color:#999'>—</span>";
-    const links = list.map(p => `<a href="${escapeHtml(productSourceUrl(p))}" target="_blank" rel="noopener" style="color:#00685e;text-decoration:underline;font-size:11px;display:block;margin:1px 0;" title="${escapeHtml(p)}">${escapeHtml(p.split("/").pop())}</a>`).join("");
+    const links = list.map(p => {
+      const url = clienteFileUrl(p);
+      if (!url) return `<span style='color:#999;font-size:11px;display:block;margin:1px 0;' title="${escapeHtml(p)}">${escapeHtml(p.split("/").pop())}</span>`;
+      return `<a href="${escapeHtml(url)}" target="_blank" rel="noopener" style="color:#00685e;text-decoration:underline;font-size:11px;display:block;margin:1px 0;" title="${escapeHtml(p)}">${escapeHtml(p.split("/").pop())}</a>`;
+    }).join("");
     return `<div class="client-pdf-list">${links}</div>`;
   }
   if (column.badge) return `<span class="status-badge" data-status="${escapeHtml(value)}">${escapeHtml(value || "Sin estado")}</span>`;
@@ -3706,6 +3710,14 @@ function productSourceUrl(sourcePath) {
   const path = value.replace(/#p\d+$/, "");
   if (!path.startsWith("PRECIOS DISTRIBUIDORES/") || !/\.(?:pdf|jpe?g|png)$/i.test(path)) return "";
   return `/api/product-source?path=${encodeURIComponent(path)}${page ? `#page=${page}` : ""}`;
+}
+
+function clienteFileUrl(pdfPath) {
+  const base = serverControlBaseUrl();
+  if (!base) return "";
+  const clean = String(pdfPath || "").replace(/^\/+/, "");
+  if (!clean || /\.\./.test(clean)) return "";
+  return `${base}/api/server/clientes-file?path=${encodeURIComponent(clean)}`;
 }
 
 function isLocalCatalogRuntime() {

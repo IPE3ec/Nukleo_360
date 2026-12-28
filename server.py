@@ -20,6 +20,7 @@ from urllib.parse import parse_qs, quote, urlsplit
 APP_ROOT = Path(__file__).resolve().parent
 COMPANY_ROOT = Path(os.environ["ALMA_COMPANY_ROOT"]).expanduser().resolve() if os.environ.get("ALMA_COMPANY_ROOT") else None
 DISTRIBUTOR_PRICE_ROOT = Path.home() / "Descargas" / "Tecnoglobal Importadora Quito - Guayaquil" / "PRECIOS DISTRIBUIDORES"
+CLIENTES_PDFS_ROOT = Path.home() / "server-projects" / "clientes-pdfs" / "CLIENTES"
 PRODUCT_CATALOG_FILE = APP_ROOT / "data" / "tecnoglobal-products.json"
 ALLOWED_EXTENSIONS = {
     ".doc", ".docx", ".gif", ".jpeg", ".jpg", ".mp4", ".pdf", ".png",
@@ -1128,7 +1129,11 @@ class AlmaHandler(SimpleHTTPRequestHandler):
     def do_GET(self):
         request = urlsplit(self.path)
         # El endpoint de clientes es accesible desde cualquier origen (no requiere IP de Tailscale)
-        clientes_path = request.path == "/api/server/clientes" or request.path.startswith("/api/server/clientes/")
+        clientes_path = (
+            request.path == "/api/server/clientes"
+            or request.path.startswith("/api/server/clientes/")
+            or request.path == "/api/server/clientes-file"
+        )
         if not clientes_path and not self.is_superadmin_network_request():
             self.send_json(403, {"error": "Acceso permitido solo desde Tailscale o el servidor local."})
             return
@@ -1202,6 +1207,9 @@ class AlmaHandler(SimpleHTTPRequestHandler):
         if request.path == "/api/file":
             self.serve_company_file(parse_qs(request.query).get("path", [""])[0])
             return
+        if request.path == "/api/server/clientes-file":
+            self.serve_clientes_file(parse_qs(request.query).get("path", [""])[0])
+            return
         super().do_GET()
 
     def serve_company_file(self, raw_path):
@@ -1233,6 +1241,36 @@ class AlmaHandler(SimpleHTTPRequestHandler):
                 self.send_header(
                     "Content-Disposition",
                     f"{disposition}; filename*=UTF-8''{quote(target.name)}",
+                )
+                self.end_headers()
+                while chunk := source.read(64 * 1024):
+                    self.wfile.write(chunk)
+        except OSError:
+            self.send_error(404)
+
+    def serve_clientes_file(self, raw_path):
+        if CLIENTES_PDFS_ROOT is None or not CLIENTES_PDFS_ROOT.exists():
+            self.send_error(404)
+            return
+        relative = PurePosixPath(raw_path)
+        if not raw_path or relative.is_absolute() or any(part in {"", ".", ".."} for part in relative.parts):
+            self.send_error(404)
+            return
+        target = CLIENTES_PDFS_ROOT.joinpath(*relative.parts)
+        if target.is_symlink() or not target.is_file() or not target.suffix.casefold() == ".pdf":
+            self.send_error(404)
+            return
+        try:
+            content_length = target.stat(follow_symlinks=False).st_size
+            with target.open("rb") as source:
+                self.send_response(200)
+                self.send_header("Content-Type", "application/pdf")
+                self.send_header("Content-Length", str(content_length))
+                self.send_header("X-Content-Type-Options", "nosniff")
+                self.send_header("Cache-Control", "no-store")
+                self.send_header(
+                    "Content-Disposition",
+                    f"inline; filename*=UTF-8''{quote(target.name)}",
                 )
                 self.end_headers()
                 while chunk := source.read(64 * 1024):
