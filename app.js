@@ -340,6 +340,9 @@ let sqlServerError = "";
 let sqlServerStatus = null;
 let sqlImportPending = null;
 let sqlSelectedFileName = "";
+let sqlLookupPending = null;
+let sqlLookupResults = null;
+let sqlLookupError = "";
 let serverCommandHistory = [];
 let serverPollingTimer = null;
 let rewardsRequestSequence = 0;
@@ -4484,6 +4487,24 @@ function renderSqlServer() {
         </div>
       </article>
       <article class="panel server-panel">
+        <div class="panel-heading"><div><h2>Buscar cédula / RUC</h2><p>Consulta el padrón SRI del teléfono por identificación. Los resultados muestran nombres, provincia, ciudad y parroquia.</p></div></div>
+        <div class="server-panel-body">
+          <form class="sql-lookup-form" id="sql-lookup-form">
+            <div class="server-command-line"><span>Cédula / RUC</span><input id="sql-lookup-id" type="text" maxlength="13" autocomplete="off" placeholder="Ej: 1722140207 o 1722140207001" style="flex:1"><span id="sql-lookup-hint" style="margin-left:10px;font-size:12px;color:#64748b;"></span></div>
+            <button class="button button-primary" data-action="sql-lookup" type="button" ${sqlLookupPending ? "disabled" : ""}>${sqlLookupPending ? "Buscando…" : "Buscar"}</button>
+          </form>
+          ${sqlLookupResults && sqlLookupResults.length ? `
+          <div class="sql-lookup-results" style="margin-top:16px">
+            <table class="sql-lookup-table">
+              <thead><tr><th>RUC</th><th>Nombres / Razón social</th><th>Provincia</th><th>Ciudad</th><th>Parroquia</th></tr></thead>
+              <tbody>
+                ${sqlLookupResults.map(row => `<tr><td>${escapeHtml(row.ruc)}</td><td>${escapeHtml(row.legal_name)}</td><td>${escapeHtml(row.province)}</td><td>${escapeHtml(row.canton)}</td><td>${escapeHtml(row.parish)}</td></tr>`).join("")}
+              </tbody>
+            </table>
+          </div>` : sqlLookupError ? `<div class="privacy-banner" style="margin-top:12px"><span class="privacy-icon">!</span><div><strong>No se encontraron coincidencias.</strong> ${escapeHtml(sqlLookupError)}</div></div>` : `<p class="dashboard-empty">Escribe una cédula de 10 dígitos o un RUC de 13 dígitos y pulsa «Buscar».</p>`}
+        </div>
+      </article>
+      <article class="panel server-panel">
         <div class="panel-heading"><div><h2>Estado del registro</h2><p>Información de la base de datos SRI en el servidor del teléfono.</p></div></div>
         <div class="server-panel-body">
           <div class="sql-status-grid">
@@ -5211,6 +5232,38 @@ content.addEventListener("click", async (event) => {
     reader.readAsDataURL(file);
     return;
   }
+  if (target.dataset.action === "sql-lookup") {
+    const input = document.querySelector("#sql-lookup-id");
+    const identification = String(input?.value || "").trim();
+    if (!identification) { notify("Escribe una cédula o RUC.", true); return; }
+    sqlLookupPending = identification;
+    sqlLookupResults = null;
+    sqlLookupError = "";
+    render();
+    try {
+      const token = currentUser ? await currentUser.getIdToken() : "";
+      const response = await fetch(`${serverControlBaseUrl()}/api/server/lookup`, {
+        method: "POST",
+        headers: {
+          Accept: "application/json",
+          "Content-Type": "application/json",
+          ...(token ? { Authorization: `Bearer ${token}` } : {}),
+        },
+        body: JSON.stringify({ identification }),
+      });
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.error || "La búsqueda falló.");
+      sqlLookupResults = result?.rows ?? [];
+      sqlLookupError = "";
+    } catch (error) {
+      sqlLookupResults = null;
+      sqlLookupError = error && error.message ? error.message : String(error);
+    } finally {
+      sqlLookupPending = null;
+      render();
+    }
+    return;
+  }
   if (target.dataset.action === "sql-refresh") {
     await loadSqlServerStatus();
     return;
@@ -5319,6 +5372,15 @@ content.addEventListener("change", (event) => {
     const label = document.querySelector("#sql-selected-file");
     if (label) label.textContent = sqlSelectedFileName ? `Seleccionado: ${escapeHtml(sqlSelectedFileName)}` : "";
     render();
+  } else if (event.target.id === "sql-lookup-id") {
+    const val = event.target.value.trim();
+    const hint = document.querySelector("#sql-lookup-hint");
+    if (hint) {
+      if (val.length === 0) hint.textContent = "";
+      else if (val.length === 10) hint.textContent = "Cédula → se buscará como RUC";
+      else if (val.length === 13) hint.textContent = "RUC";
+      else hint.textContent = `${val.length}/10 o 13`;
+    }
   } else if (event.target.id === "access-user-status-filter") {
     accessUsersStatusFilter = event.target.value;
     render();
