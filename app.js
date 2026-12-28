@@ -4411,7 +4411,7 @@ function formatUptime(value) {
   return days ? `${days} d ${hours} h` : hours ? `${hours} h ${minutes} m` : `${minutes} m`;
 }
 
-function loadSqlServerStatus() {
+async function loadSqlServerStatus() {
   sqlServerLoading = true;
   sqlServerError = "";
   try {
@@ -4956,7 +4956,7 @@ window.setInterval(() => {
   }
 }, 5000);
 
-content.addEventListener("click", (event) => {
+content.addEventListener("click", async (event) => {
   const target = event.target.closest("[data-view], [data-action]");
   if (!target) return;
   if (target.dataset.action === "refresh-read-first") {
