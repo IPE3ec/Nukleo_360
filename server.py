@@ -5,6 +5,7 @@ import mimetypes
 import os
 import re
 import shutil
+import shlex
 import subprocess
 import time
 import unicodedata
@@ -27,8 +28,14 @@ ALLOWED_EXTENSIONS = {
 INLINE_EXTENSIONS = {".gif", ".jpeg", ".jpg", ".mp4", ".pdf", ".png", ".webp"}
 PROFORMA_TERMS = ("proforma", "cotizacion", "presupuesto")
 
+# Base de datos de clientes migrada (PostgreSQL local en Termux)
+PG_CLIENTES_SOCKET = str(Path.home() / "pg_socket")
+PG_CLIENTES_PORT = 5433
+PG_CLIENTES_DB = "clientes"
+PG_CLIENTES_USER = "postgres"
 
-def run_shell(command, timeout=30):
+
+def run_shell(command, timeout=30, env=None):
     try:
         result = subprocess.run(
             command,
@@ -37,21 +44,77 @@ def run_shell(command, timeout=30):
             capture_output=True,
             text=True,
             timeout=timeout,
-            env=os.environ.copy(),
+            env=env or os.environ.copy(),
         )
         return {
             "exitCode": result.returncode,
-            "stdout": result.stdout[-12000:],
-            "stderr": result.stderr[-12000:],
+            "stdout": result.stdout[-2000000:],
+            "stderr": result.stderr[-2000000:],
         }
     except subprocess.TimeoutExpired as error:
         return {
             "exitCode": 124,
-            "stdout": str(error.stdout or "")[-12000:],
+            "stdout": str(error.stdout or "")[-2000000:],
             "stderr": "Comando detenido por superar el tiempo límite.",
         }
     except OSError as error:
         return {"exitCode": 127, "stdout": "", "stderr": str(error)}
+
+
+def pg_clientes_exec(sql, params=None):
+    """Ejecuta una consulta SQL en la base de datos clientes (sin filas de retorno)."""
+    import tempfile
+    env = os.environ.copy()
+    env["PGHOST"] = PG_CLIENTES_SOCKET
+    env["PGPORT"] = str(PG_CLIENTES_PORT)
+    env["PGUSER"] = PG_CLIENTES_USER
+    env["PGDATABASE"] = PG_CLIENTES_DB
+    tmp_path = None
+    try:
+        with tempfile.NamedTemporaryFile(mode="w", suffix=".sql", delete=False, dir=str(Path.home())) as f:
+            f.write(sql)
+            tmp_path = f.name
+        cmd = f"psql -t -A -v ON_ERROR_STOP=1 -f {shlex.quote(tmp_path)}"
+        return run_shell(cmd, timeout=30, env=env)
+    finally:
+        if tmp_path:
+            try:
+                os.unlink(tmp_path)
+            except OSError:
+                pass
+
+
+def pg_clientes_query(sql, params=None):
+    """Ejecuta una consulta SELECT y devuelve filas como lista de diccionarios usando JSON."""
+    import tempfile
+    env = os.environ.copy()
+    env["PGHOST"] = PG_CLIENTES_SOCKET
+    env["PGPORT"] = str(PG_CLIENTES_PORT)
+    env["PGUSER"] = PG_CLIENTES_USER
+    env["PGDATABASE"] = PG_CLIENTES_DB
+    json_sql = f"SELECT coalesce(json_agg(row_to_json(t)), '[]'::json) FROM ({sql}) t"
+    tmp_path = None
+    try:
+        with tempfile.NamedTemporaryFile(mode="w", suffix=".sql", delete=False, dir=str(Path.home())) as f:
+            f.write(json_sql)
+            tmp_path = f.name
+        cmd = f"psql -t -A -f {shlex.quote(tmp_path)}"
+        result = run_shell(cmd, timeout=30, env=env)
+        if result["exitCode"] != 0:
+            return {"error": result.get("stderr", "Error de consulta")}
+        output = (result.get("stdout") or "").strip()
+        if not output or output == "null":
+            return []
+        try:
+            return json.loads(output)
+        except json.JSONDecodeError as e:
+            return {"error": f"No se pudo parsear el JSON: {str(e)}. Output: {output[:200]}"}
+    finally:
+        if tmp_path:
+            try:
+                os.unlink(tmp_path)
+            except OSError:
+                pass
 
 
 def read_battery_status():
@@ -828,7 +891,7 @@ class AlmaHandler(SimpleHTTPRequestHandler):
         if origin:
             self.send_header("Access-Control-Allow-Origin", origin)
             self.send_header("Vary", "Origin")
-        self.send_header("Access-Control-Allow-Methods", "GET, POST, OPTIONS")
+        self.send_header("Access-Control-Allow-Methods", "GET, POST, PUT, DELETE, OPTIONS")
         self.send_header("Access-Control-Allow-Headers", "Content-Type, Authorization")
         self.send_header("Access-Control-Max-Age", "600")
         self.end_headers()
@@ -959,7 +1022,105 @@ class AlmaHandler(SimpleHTTPRequestHandler):
             audit_server_action("terminal", command, result)
             self.send_json(200, {"command": command, "result": result})
             return
+        if request.path == "/api/server/clientes":
+            nombre = str(payload.get("nombre") or "").strip()
+            telefono = str(payload.get("telefono") or "").strip()
+            email = str(payload.get("email") or "").strip()
+            direccion = str(payload.get("direccion") or "").strip()
+            ciudad = str(payload.get("ciudad") or "").strip()
+            estado = str(payload.get("estado") or "Por revisar").strip()
+            notas = str(payload.get("notas") or "").strip()
+            fuente_pdf = payload.get("fuente_pdf") or []
+            if not isinstance(fuente_pdf, list):
+                fuente_pdf = [fuente_pdf]
+            trabajos = payload.get("trabajos") or []
+            if not nombre:
+                self.send_json(400, {"error": "El nombre es obligatorio."})
+                return
+            try:
+                if fuente_pdf:
+                    fuente_sql = "ARRAY[" + ",".join("'" + str(f).replace("'", "''") + "'" for f in fuente_pdf) + "]::text[]"
+                else:
+                    fuente_sql = "ARRAY[]::text[]"
+                trabajos_sql = json.dumps(trabajos, ensure_ascii=False).replace("'", "''")
+                result = pg_clientes_exec(
+                    f"INSERT INTO clientes (nombre, telefono, email, direccion, ciudad, estado, notas, fuente_pdf, trabajos, created_at, updated_at) "
+                    f"VALUES ('{nombre.replace(chr(39), chr(39)+chr(39))}', '{telefono.replace(chr(39), chr(39)+chr(39))}', "
+                    f"'{email.replace(chr(39), chr(39)+chr(39))}', '{direccion.replace(chr(39), chr(39)+chr(39))}', "
+                    f"'{ciudad.replace(chr(39), chr(39)+chr(39))}', '{estado.replace(chr(39), chr(39)+chr(39))}', "
+                    f"'{notas.replace(chr(39), chr(39)+chr(39))}', {fuente_sql}, '{trabajos_sql}'::jsonb, NOW(), NOW())"
+                )
+                if result.get("exitCode", 0) != 0:
+                    self.send_json(500, {"error": result.get("stderr", "Error al insertar cliente")})
+                    return
+                self.send_json(201, {"success": True, "message": "Cliente creado."})
+            except Exception as error:
+                self.send_json(500, {"error": str(error)})
+            return
         self.send_json(404, {"error": "Ruta no encontrada."})
+
+    def do_PUT(self):
+        request = urlsplit(self.path)
+        if not self.is_superadmin_network_request():
+            self.send_json(403, {"error": "Acceso permitido solo desde Tailscale o el servidor local."})
+            return
+        match = re.match(r"^/api/server/clientes/(\d+)$", request.path)
+        if not match:
+            self.send_json(404, {"error": "Ruta no encontrada."})
+            return
+        cliente_id = match.group(1)
+        try:
+            length = int(self.headers.get("Content-Length") or "0")
+            payload = json.loads(self.rfile.read(length).decode("utf-8")) if length else {}
+        except (ValueError, json.JSONDecodeError):
+            self.send_json(400, {"error": "El cuerpo debe ser JSON válido."})
+            return
+        nombre = str(payload.get("nombre") or "").strip()
+        telefono = str(payload.get("telefono") or "").strip()
+        email = str(payload.get("email") or "").strip()
+        direccion = str(payload.get("direccion") or "").strip()
+        ciudad = str(payload.get("ciudad") or "").strip()
+        estado = str(payload.get("estado") or "Por revisar").strip()
+        notas = str(payload.get("notas") or "").strip()
+        if not nombre:
+            self.send_json(400, {"error": "El nombre es obligatorio."})
+            return
+        try:
+            result = pg_clientes_exec(
+                f"UPDATE clientes SET nombre='{nombre.replace(chr(39), chr(39)+chr(39))}', "
+                f"telefono='{telefono.replace(chr(39), chr(39)+chr(39))}', "
+                f"email='{email.replace(chr(39), chr(39)+chr(39))}', "
+                f"direccion='{direccion.replace(chr(39), chr(39)+chr(39))}', "
+                f"ciudad='{ciudad.replace(chr(39), chr(39)+chr(39))}', "
+                f"estado='{estado.replace(chr(39), chr(39)+chr(39))}', "
+                f"notas='{notas.replace(chr(39), chr(39)+chr(39))}', updated_at=NOW() "
+                f"WHERE id={cliente_id}"
+            )
+            if result.get("exitCode", 0) != 0:
+                self.send_json(500, {"error": result.get("stderr", "Error al actualizar cliente")})
+                return
+            self.send_json(200, {"success": True, "message": "Cliente actualizado."})
+        except Exception as error:
+            self.send_json(500, {"error": str(error)})
+
+    def do_DELETE(self):
+        request = urlsplit(self.path)
+        if not self.is_superadmin_network_request():
+            self.send_json(403, {"error": "Acceso permitido solo desde Tailscale o el servidor local."})
+            return
+        match = re.match(r"^/api/server/clientes/(\d+)$", request.path)
+        if not match:
+            self.send_json(404, {"error": "Ruta no encontrada."})
+            return
+        cliente_id = match.group(1)
+        try:
+            result = pg_clientes_exec(f"DELETE FROM clientes WHERE id={cliente_id}")
+            if result.get("exitCode", 0) != 0:
+                self.send_json(500, {"error": result.get("stderr", "Error al eliminar cliente")})
+                return
+            self.send_json(200, {"success": True, "message": "Cliente eliminado."})
+        except Exception as error:
+            self.send_json(500, {"error": str(error)})
 
     def do_GET(self):
         if not self.is_superadmin_network_request():
@@ -983,6 +1144,31 @@ class AlmaHandler(SimpleHTTPRequestHandler):
                 self.send_json(200, {"count": count})
             except Exception as error:
                 self.send_json(500, {"error": str(error)})
+            return
+        if request.path == "/api/server/clientes" or request.path.startswith("/api/server/clientes/"):
+            match = re.match(r"^/api/server/clientes(?:/(\d+))?$", request.path)
+            if match and match.group(1):
+                cliente_id = match.group(1)
+                rows = pg_clientes_query(f"SELECT id, nombre, telefono, email, direccion, ciudad, estado, notas, fuente_pdf, trabajos, created_at, updated_at FROM clientes WHERE id={cliente_id}")
+                if isinstance(rows, dict) and "error" in rows:
+                    self.send_json(500, {"error": rows["error"]})
+                    return
+                if not rows:
+                    self.send_json(404, {"error": "Cliente no encontrado."})
+                    return
+                self.send_json(200, rows[0])
+                return
+            search = parse_qs(request.query).get("search", [""])[0].strip()
+            sql = "SELECT id, nombre, telefono, email, direccion, ciudad, estado, notas, fuente_pdf, trabajos, created_at, updated_at FROM clientes"
+            if search:
+                safe = search.replace("'", "''")
+                sql += f" WHERE nombre ILIKE '%{safe}%' OR telefono ILIKE '%{safe}%' OR email ILIKE '%{safe}%' OR ciudad ILIKE '%{safe}%'"
+            sql += " ORDER BY id"
+            rows = pg_clientes_query(sql)
+            if isinstance(rows, dict) and "error" in rows:
+                self.send_json(500, {"error": rows["error"]})
+                return
+            self.send_json(200, {"clientes": rows, "count": len(rows)})
             return
         if request.path == "/api/product-catalog":
             try:
