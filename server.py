@@ -848,8 +848,9 @@ class AlmaHandler(SimpleHTTPRequestHandler):
                 safe_name += ".csv"
             target_file = target_dir / safe_name
             target_file.write_bytes(raw)
+            mode_arg = " --replace" if str(payload.get("mode") or "").strip() == "replace" else ""
             result = run_shell(
-                f"cd ~/repos/Control_Optico/registry-api && set -a && . ./.env && set +a && npm run import -- {target_file}",
+                f"cd ~/repos/Control_Optico/registry-api && set -a && . ./.env && set +a && npm run import -- {target_file}{mode_arg}",
                 timeout=590,
             )
             self.send_json(200 if result.get("exitCode") == 0 else 500, {

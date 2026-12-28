@@ -235,11 +235,12 @@ const NAV_LABELS = {
   documents: "Documentos",
   "read-first": "Léeme primero",
   servers: "Servidores",
+  "sql-server": "SQL Server",
   "quote-builder": "Cotizador",
   ...Object.fromEntries(Object.entries(MODULES).map(([key, value]) => [key, value.label]))
 };
 const ROLE_VIEWS = {
-  superadmin: ["dashboard", "users", "calendar", "documents", "clients", "quotes", "quote-builder", "projects", "tasks", "expenses", "equipment", "products", "development", "servers"],
+  superadmin: ["dashboard", "users", "calendar", "documents", "clients", "quotes", "quote-builder", "projects", "tasks", "expenses", "equipment", "products", "development", "servers", "sql-server"],
   admin: ["dashboard", "calendar", "documents", "clients", "quotes", "quote-builder", "projects", "tasks", "expenses", "equipment", "products"],
   tecnico: ["dashboard", "calendar", "projects", "tasks", "equipment"],
   usuario: ["dashboard", "quotes"],
@@ -334,6 +335,10 @@ let registryStatusLoading = false;
 let serverCommand = "";
 let serverCommandPending = "";
 let serverImportPending = null;
+let sqlServerLoading = false;
+let sqlServerError = "";
+let sqlServerStatus = null;
+let sqlImportPending = null;
 let serverCommandHistory = [];
 let serverPollingTimer = null;
 let rewardsRequestSequence = 0;
@@ -744,6 +749,7 @@ async function activateView(view) {
     else if (view === "products") await loadLocalProductCatalog();
     else if (view === "calendar") await loadCalendarEvents();
     else if (view === "servers") { await loadServerStatus(); await loadRegistryStatus(); }
+    else if (view === "sql-server") { await loadSqlServerStatus(); }
     else await Promise.resolve();
   } finally {
     closeMobileNavigation();
@@ -4405,6 +4411,68 @@ function formatUptime(value) {
   return days ? `${days} d ${hours} h` : hours ? `${hours} h ${minutes} m` : `${minutes} m`;
 }
 
+function loadSqlServerStatus() {
+  sqlServerLoading = true;
+  sqlServerError = "";
+  try {
+    const token = currentUser ? await currentUser.getIdToken() : "";
+    const response = await fetch(`${serverControlBaseUrl()}/api/server/registry`, {
+      cache: "no-store",
+      headers: {
+        Accept: "application/json",
+        ...(token ? { Authorization: `Bearer ${token}` } : {}),
+      },
+    });
+    const result = await response.json();
+    if (!response.ok) throw new Error(result.error || "No se pudo consultar el registro.");
+    sqlServerStatus = result;
+  } catch (error) {
+    sqlServerError = error.message || "No se pudo conectar con el registro SRI.";
+  } finally {
+    sqlServerLoading = false;
+    if (activeView === "sql-server") render();
+  }
+}
+
+function renderSqlServer() {
+  if (currentRole !== "superadmin") {
+    return '<div class="page-heading"><div><p class="eyebrow">SOLO SUPERADMINISTRADOR</p><h1>SQL Server</h1></div></div>';
+  }
+  const status = sqlServerStatus;
+  return `
+    <div class="page-heading sql-server-page-heading">
+      <div><p class="eyebrow">BASE DE DATOS SRI · TERMINUX</p><h1>SQL Server</h1><p>Gestión y alimentación del padrón SRI (cédulas / RUC) en PostgreSQL del teléfono.</p></div>
+      <button class="button button-primary" data-action="sql-refresh" type="button">Actualizar estado</button>
+    </div>
+    ${sqlServerError ? `<div class="privacy-banner"><span class="privacy-icon">!</span><div><strong>Error.</strong> ${escapeHtml(sqlServerError)}</div></div>` : ""}
+    <section class="stats-grid server-kpis" aria-label="Estado del registro SRI">
+      <article class="stat-card"><div class="stat-top"><span>Registro SRI</span><span class="stat-icon">🗄️</span></div><strong class="stat-value">${status?.reachable ? "Conectado" : "Sin datos"}</strong><span class="stat-hint">${status?.error ? escapeHtml(status.error) : "PostgreSQL puerto 5432 · API 3100"}</span></article>
+      <article class="stat-card"><div class="stat-top"><span>Base de datos</span><span class="stat-icon">📊</span></div><strong class="stat-value">sri_registry</strong><span class="stat-hint">Tabla: sri_registry_pichincha</span></article>
+    </section>
+    <section class="server-grid">
+      <article class="panel server-panel">
+        <div class="panel-heading"><div><h2>Alimentar base de datos</h2><p>Importa un archivo CSV del padrón SRI (Pichincha, Cotopaxi, Cañar, Bolívar, etc.). Los registros se añaden sin reemplazar los existentes.</p></div></div>
+        <div class="server-panel-body">
+          <form class="server-terminal-form" id="sql-import-form">
+            <div class="server-command-line"><span>Archivo CSV</span><input id="sql-csv-file" type="file" accept=".csv,text/csv" style="flex:1"></div>
+            <div class="server-command-line" style="margin-top:10px"><span>Modo</span><select id="sql-import-mode" style="flex:1"><option value="append">Añadir (no reemplaza)</option><option value="replace">Reemplazar todo</option></select></div>
+            <button class="button button-primary" data-action="sql-import" type="button" ${sqlImportPending ? "disabled" : ""}>${sqlImportPending ? "Importando…" : "Importar padrón CSV"}</button>
+          </form>
+          <p class="dashboard-empty">Selecciona un archivo CSV del padrón SRI y pulsa «Importar padrón CSV». La importación se ejecuta en el teléfono y puede tardar varios minutos.</p>
+        </div>
+      </article>
+      <article class="panel server-panel">
+        <div class="panel-heading"><div><h2>Estado del registro</h2><p>Información de la base de datos SRI en el servidor del teléfono.</p></div></div>
+        <div class="server-panel-body">
+          <div class="server-info-grid">
+            <div><span>Estado</span><strong>${status?.reachable ? "Conectado (puerto 3100)" : (status?.error ? escapeHtml(status.error) : "No disponible")}</strong></div>
+            <div><span>Health</span><strong>${status?.reachable ? "OK" : "—"}</strong></div>
+          </div>
+        </div>
+      </article>
+    </section>`;
+}
+
 function renderServers() {
   if (currentRole !== "superadmin") {
     return '<div class="page-heading"><div><p class="eyebrow">SERVIDORES</p><h1>Solo superadministrador</h1></div></div>';
@@ -4502,11 +4570,7 @@ function renderServers() {
             <div><span>Estado</span><strong>${registryStatus?.reachable ? "Conectado (puerto 3100)" : (registryStatus?.error ? escapeHtml(registryStatus.error) : "No disponible")}</strong></div>
             <div><span>Health</span><strong>${registryStatus?.reachable ? "OK" : "—"}</strong></div>
           </div>
-          <form class="server-terminal-form" id="registry-import-form">
-            <div class="server-command-line"><span>CSV</span><input id="registry-csv-file" type="file" accept=".csv,text/csv" style="flex:1"></div>
-            <button class="button button-primary" data-action="registry-import" type="button" ${serverImportPending ? "disabled" : ""}>${serverImportPending ? "Importando…" : "Importar padrón"}</button>
-          </form>
-          <p class="dashboard-empty">La importación se ejecuta en el teléfono y puede tardar varios minutos. Revisa los logs del servidor.</p>
+          <p class="dashboard-empty">Para importar padrón SRI usa la sección SQL Server.</p>
         </div>
       </article>
     </section>`;
@@ -4561,6 +4625,8 @@ function render(query = "") {
     ? renderDashboard()
     : activeView === "servers"
       ? renderServers()
+    : activeView === "sql-server"
+      ? renderSqlServer()
     : activeView === "users"
       ? renderAccessUsers()
     : activeView === "calendar"
@@ -5062,15 +5128,16 @@ content.addEventListener("click", (event) => {
     serverCommand = target.dataset.command || "";
     render();
   }
-  if (target.dataset.action === "registry-import") {
-    const input = document.querySelector("#registry-csv-file");
+  if (target.dataset.action === "sql-import") {
+    const input = document.querySelector("#sql-csv-file");
     const file = input?.files?.[0];
     if (!file) { notify("Selecciona un archivo CSV.", true); return; }
+    const mode = document.querySelector("#sql-import-mode")?.value || "append";
     const reader = new FileReader();
     reader.onload = async () => {
       const b64 = reader.result.split(",")[1] || "";
       try {
-        serverImportPending = file.name;
+        sqlImportPending = file.name;
         render();
         const token = currentUser ? await currentUser.getIdToken() : "";
         const response = await fetch(`${serverControlBaseUrl()}/api/server/import-csv`, {
@@ -5080,21 +5147,26 @@ content.addEventListener("click", (event) => {
             "Content-Type": "application/json",
             ...(token ? { Authorization: `Bearer ${token}` } : {}),
           },
-          body: JSON.stringify({ filename: file.name, data: b64 }),
+          body: JSON.stringify({ filename: file.name, data: b64, mode }),
         });
         const result = await response.json();
         if (!response.ok) throw new Error(result.error || "La importación falló.");
         const imported = result?.result?.importedRows ?? "desconocido";
-        notify(`Importación terminada: ${imported} registros.`, false);
+        notify(`Importación terminada: ${imported} registros (modo: ${mode}).`, false);
+        await loadSqlServerStatus();
       } catch (error) {
         notify("No se pudo importar el CSV: " + (error && error.message ? error.message : error), true);
       } finally {
-        serverImportPending = null;
+        sqlImportPending = null;
         render();
       }
     };
     reader.onerror = () => { notify("No se pudo leer el archivo.", true); };
     reader.readAsDataURL(file);
+    return;
+  }
+  if (target.dataset.action === "sql-refresh") {
+    await loadSqlServerStatus();
     return;
   }
   if (target.dataset.action === "more-documents") {
