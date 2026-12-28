@@ -2156,3 +2156,47 @@ body[data-nucleo-theme="light"] .access-request-role {
   color: #2563eb;
   width: 120px;
 }
+
+/* Import progress animation */
+.sql-import-loading {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  padding: 24px;
+  color: #2563eb;
+}
+.sql-import-spinner {
+  width: 32px;
+  height: 32px;
+  border: 3px solid #e2e8f0;
+  border-top-color: #2563eb;
+  border-radius: 50%;
+  animation: spin 0.8s linear infinite;
+}
+@keyframes spin { to { transform: rotate(360deg); } }
+.sql-import-counts {
+  display: flex;
+  gap: 16px;
+  margin-top: 8px;
+}
+.sql-import-count {
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+  border-radius: 8px;
+  padding: 12px 16px;
+  min-width: 120px;
+}
+.sql-import-count-label {
+  font-size: 11px;
+  color: #64748b;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  font-weight: 600;
+}
+.sql-import-count-value {
+  font-size: 16px;
+  font-weight: 700;
+  color: #0f172a;
+}
+.sql-import-count-value.is-added { color: #16a34a; }

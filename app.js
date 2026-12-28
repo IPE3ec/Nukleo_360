@@ -341,6 +341,7 @@ let sqlServerStatus = null;
 let sqlImportPending = null;
 let sqlSelectedFileName = "";
 let sqlSelectedFile = null;
+let sqlImportBeforeCount = 0;
 let sqlLookupPending = null;
 let sqlLookupResults = null;
 let sqlLookupError = "";
@@ -4479,12 +4480,27 @@ function renderSqlServer() {
       <article class="panel server-panel sql-import-panel">
         <div class="panel-heading"><div><h2>Alimentar base de datos</h2><p>Importa un archivo CSV del padrón SRI (Pichincha, Cotopaxi, Cañar, Bolívar, etc.). Los registros se añaden sin reemplazar los existentes.</p></div></div>
         <div class="server-panel-body">
+          ${sqlImportPending ? `
+          <div class="sql-import-loading">
+            <div class="sql-import-spinner"></div>
+            <div class="sql-kpi-label">Importando… ${escapeHtml(sqlImportPending)}</div>
+            <div class="sql-import-counts">
+              <div class="sql-import-count">
+                <div class="sql-import-count-label">Antes</div>
+                <div class="sql-import-count-value">${Number.isFinite(sqlImportBeforeCount) ? sqlImportBeforeCount.toLocaleString() : "—"}</div>
+              </div>
+              <div class="sql-import-count">
+                <div class="sql-import-count-label">Total en base</div>
+                <div class="sql-import-count-value">${Number.isFinite(sqlServerStatus?.recordCount) ? sqlServerStatus.recordCount.toLocaleString() : "—"}</div>
+              </div>
+            </div>
+          </div>` : `
           <form class="sql-import-form" id="sql-import-form">
             <div class="server-command-line"><span>Archivo CSV</span><input id="sql-csv-file" type="file" accept=".csv,text/csv" style="flex:1"><span id="sql-selected-file" style="margin-left:10px;font-size:13px;color:#64748b;"></span></div>
             <div class="server-command-line"><span>Modo</span><select id="sql-import-mode" style="flex:1"><option value="append">Añadir (no reemplaza)</option><option value="replace">Reemplazar todo</option></select></div>
             <button class="button button-primary" data-action="sql-import" type="button" ${sqlImportPending ? "disabled" : ""}>${sqlImportPending ? "Importando…" : "Importar padrón CSV"}</button>
           </form>
-          <p class="dashboard-empty">Selecciona un archivo CSV del padrón SRI y pulsa «Importar padrón CSV». La importación se ejecuta en el teléfono y puede tardar varios minutos.</p>
+          <p class="dashboard-empty">Selecciona un archivo CSV del padrón SRI y pulsa «Importar padrón CSV». La importación se ejecuta en el teléfono y puede tardar varios minutos.</p>`}
         </div>
       </article>
       <article class="panel server-panel">
@@ -5196,9 +5212,9 @@ content.addEventListener("click", async (event) => {
     reader.onload = async () => {
       const b64 = reader.result.split(",")[1] || "";
       try {
+        sqlImportBeforeCount = Number.isFinite(sqlServerStatus?.recordCount) ? sqlServerStatus.recordCount : 0;
         sqlImportPending = file.name;
         render();
-        const beforeCount = Number.isFinite(sqlServerStatus?.recordCount) ? sqlServerStatus.recordCount : 0;
         const token = currentUser ? await currentUser.getIdToken() : "";
         const response = await fetch(`${serverControlBaseUrl()}/api/server/import-csv`, {
           method: "POST",
@@ -5220,12 +5236,13 @@ content.addEventListener("click", async (event) => {
         if (label) label.textContent = "";
         await loadSqlServerStatus();
         const total = Number.isFinite(sqlServerStatus?.recordCount) ? sqlServerStatus.recordCount.toLocaleString() : "—";
-        const added = sqlServerStatus?.recordCount != null ? (sqlServerStatus.recordCount - beforeCount) : imported;
-        notify(`Importación terminada: ${added} registros agregados · Antes: ${beforeCount.toLocaleString()} · Total en base: ${total}.`, false);
+        const added = sqlServerStatus?.recordCount != null ? (sqlServerStatus.recordCount - sqlImportBeforeCount) : imported;
+        notify(`Importación terminada: ${added} registros agregados · Antes: ${sqlImportBeforeCount.toLocaleString()} · Total en base: ${total}.`, false);
       } catch (error) {
         notify("No se pudo importar el CSV: " + (error && error.message ? error.message : error), true);
       } finally {
         sqlImportPending = null;
+        sqlImportBeforeCount = 0;
         render();
       }
     };
