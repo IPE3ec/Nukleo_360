@@ -858,6 +858,18 @@ class AlmaHandler(SimpleHTTPRequestHandler):
                 "result": result,
             })
             return
+        if request.path == "/api/server/registry-count":
+            try:
+                count_result = run_shell(
+                    "PGPASSWORD=$(grep -o 'registry_api:[^@]*' ~/repos/Control_Optico/registry-api/.env | cut -d: -f2) psql -h 127.0.0.1 -p 5432 -U registry_api -d sri_registry -tAc \"SELECT count(*) FROM public.sri_registry_pichincha;\"",
+                    timeout=30,
+                )
+                count_text = (count_result.get("stdout") or "0").strip()
+                count = int(count_text) if count_text.isdigit() else 0
+                self.send_json(200, {"count": count})
+            except Exception as error:
+                self.send_json(500, {"error": str(error)})
+            return
         if request.path == "/api/server/command":
             command = str(payload.get("command") or "").strip()
             if not command:
@@ -882,6 +894,18 @@ class AlmaHandler(SimpleHTTPRequestHandler):
             return
         if request.path == "/api/server/registry":
             self.send_json(200, registry_status())
+            return
+        if request.path == "/api/server/registry-count":
+            try:
+                count_result = run_shell(
+                    "PGPASSWORD=$(grep -o 'registry_api:[^@]*' ~/repos/Control_Optico/registry-api/.env | cut -d: -f2) psql -h 127.0.0.1 -p 5432 -U registry_api -d sri_registry -tAc \"SELECT count(*) FROM public.sri_registry_pichincha;\"",
+                    timeout=30,
+                )
+                count_text = (count_result.get("stdout") or "0").strip()
+                count = int(count_text) if count_text.isdigit() else 0
+                self.send_json(200, {"count": count})
+            except Exception as error:
+                self.send_json(500, {"error": str(error)})
             return
         if request.path == "/api/product-catalog":
             try:

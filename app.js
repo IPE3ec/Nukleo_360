@@ -4416,16 +4416,27 @@ async function loadSqlServerStatus() {
   sqlServerError = "";
   try {
     const token = currentUser ? await currentUser.getIdToken() : "";
+    const headers = {
+      Accept: "application/json",
+      ...(token ? { Authorization: `Bearer ${token}` } : {}),
+    };
     const response = await fetch(`${serverControlBaseUrl()}/api/server/registry`, {
       cache: "no-store",
-      headers: {
-        Accept: "application/json",
-        ...(token ? { Authorization: `Bearer ${token}` } : {}),
-      },
+      headers,
     });
     const result = await response.json();
     if (!response.ok) throw new Error(result.error || "No se pudo consultar el registro.");
     sqlServerStatus = result;
+    try {
+      const countResponse = await fetch(`${serverControlBaseUrl()}/api/server/registry-count`, {
+        cache: "no-store",
+        headers,
+      });
+      const countResult = await countResponse.json();
+      if (countResponse.ok && Number.isFinite(countResult.count)) {
+        sqlServerStatus.recordCount = countResult.count;
+      }
+    } catch {}
   } catch (error) {
     sqlServerError = error.message || "No se pudo conectar con el registro SRI.";
   } finally {
@@ -4454,8 +4465,8 @@ function renderSqlServer() {
       </article>
       <article class="stat-card sql-kpi-card">
         <div class="sql-kpi-top"><span class="sql-kpi-icon">📊</span><span></span></div>
-        <div class="sql-kpi-label">Base de datos</div>
-        <div class="sql-kpi-value">sri_registry</div>
+        <div class="sql-kpi-label">Registros en base</div>
+        <div class="sql-kpi-value">${Number.isFinite(status?.recordCount) ? status.recordCount.toLocaleString() : "—"}</div>
         <div class="sql-kpi-hint">Tabla: sri_registry_pichincha</div>
       </article>
     </section>
@@ -5177,9 +5188,12 @@ content.addEventListener("click", async (event) => {
         });
         const result = await response.json();
         if (!response.ok) throw new Error(result.error || "La importación falló.");
-        const imported = result?.result?.importedRows ?? "desconocido";
-        notify(`Importación terminada: ${imported} registros (modo: ${mode}).`, false);
+        const imported = result?.result?.importedRows ?? 0;
+        const input = document.querySelector("#sql-csv-file");
+        if (input) input.value = "";
         await loadSqlServerStatus();
+        const total = Number.isFinite(sqlServerStatus?.recordCount) ? sqlServerStatus.recordCount.toLocaleString() : "—";
+        notify(`Importación terminada: ${imported} registros nuevos · Total en base: ${total}.`, false);
       } catch (error) {
         notify("No se pudo importar el CSV: " + (error && error.message ? error.message : error), true);
       } finally {
