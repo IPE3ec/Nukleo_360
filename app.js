@@ -4161,6 +4161,7 @@ function renderReadFirst() {
       <div class="read-first-actions">
         <p role="status">${readFirstDocumentLoading ? "Actualizando la bitácora y el manual…" : readFirstDocumentError ? "No se pudo actualizar la documentación." : "Contenido leído del servidor de la aplicación."}</p>
         <button class="button button-quiet" data-action="refresh-read-first" type="button"${readFirstDocumentLoading ? " disabled" : ""}>Actualizar este documento</button>
+        <button class="button button-quiet" data-action="copy-read-first" type="button"${readFirstDocumentLoading ? " disabled" : ""}>Copiar bitácora</button>
       </div>
     </section>`;
 }
@@ -5037,6 +5038,19 @@ content.addEventListener("click", async (event) => {
   if (!target) return;
   if (target.dataset.action === "refresh-read-first") {
     void loadReadFirstDocument(true);
+    return;
+  }
+  if (target.dataset.action === "copy-read-first") {
+    if (readFirstDocument) {
+      try {
+        await navigator.clipboard.writeText(readFirstDocument);
+        target.textContent = "Copiado";
+        setTimeout(() => { target.textContent = "Copiar bitácora"; }, 1500);
+      } catch {
+        target.textContent = "Error al copiar";
+        setTimeout(() => { target.textContent = "Copiar bitácora"; }, 1500);
+      }
+    }
     return;
   }
   if (target.dataset.action === "confirm-server-command") {

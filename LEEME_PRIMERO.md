@@ -48,6 +48,9 @@ El manual técnico, incluidas las rutas de datos y los límites de seguridad, ap
 
 ## Bitácora de cambios confirmados
 
+- Se corrigió la detección de puertos en Termux: ahora el probe activo también prueba la IP local (Tailscale) además de 127.0.0.1, por lo que se detectan los servicios en puertos 8000 y 8001.
+- Se añadió un botón **Copiar bitácora** en la pestaña Léeme primero para copiar el contenido de la bitácora al portapapeles.
+
 ### 28 de diciembre de 2026 · Servidores, SQL Server y registro SRI de cédulas
 
 - Se corrigió el fallo de `os.getloadavg()` en Android/Termux que impedía que `/api/server/status` respondiera (la función no existe en Termux; ahora devuelve `null`).

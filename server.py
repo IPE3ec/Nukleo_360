@@ -166,9 +166,46 @@ def read_listening_ports():
                 if len(parts) < 4 or parts[3] != "0A":
                     continue
                 port_hex = parts[1].rsplit(":", 1)[-1]
-                ports.add(int(port_hex, 16))
+                try:
+                    ports.add(int(port_hex, 16))
+                except ValueError:
+                    continue
         except (OSError, ValueError):
             continue
+
+    # Probe known service ports actively to confirm they are reachable
+    known_ports = [8765, 8000, 8001, 8100, 11434, 3100]
+    interfaces = ["127.0.0.1"]
+    try:
+        import socket
+        hostname = socket.gethostname()
+        try:
+            interfaces.append(socket.gethostbyname(hostname))
+        except OSError:
+            pass
+    except ImportError:
+        pass
+    # Get all local IPs (e.g. Tailscale 100.x.x.x) to probe services bound there
+    try:
+        result = run_shell("ip route get 1.1.1.1 2>/dev/null | grep -oP 'src \\K\\S+' || ifconfig 2>/dev/null | grep -oP 'inet \\K\\d+\\.\\d+\\.\\d+\\.\\d+' || true", timeout=5)
+        for token in result["stdout"].split():
+            if token.count(".") == 3 and all(p.isdigit() and 0 <= int(p) <= 255 for p in token.split(".")):
+                if token not in interfaces:
+                    interfaces.append(token)
+    except Exception:
+        pass
+    for port in known_ports:
+        for iface in interfaces:
+            try:
+                import socket
+                with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
+                    s.settimeout(0.5)
+                    if s.connect_ex((iface, port)) == 0:
+                        ports.add(port)
+                        break
+            except OSError:
+                continue
+
     return sorted(ports)
 
 
@@ -867,6 +904,46 @@ class AlmaHandler(SimpleHTTPRequestHandler):
                 count_text = (count_result.get("stdout") or "0").strip()
                 count = int(count_text) if count_text.isdigit() else 0
                 self.send_json(200, {"count": count})
+            except Exception as error:
+                self.send_json(500, {"error": str(error)})
+            return
+        if request.path == "/api/server/lookup":
+            identification = str(payload.get("identification") or "").strip()
+            if not identification:
+                self.send_json(400, {"error": "Escribe una cédula o RUC."})
+                return
+            search_ruc = identification
+            if re.fullmatch(r"\d{10}", identification):
+                search_ruc = identification + "001"
+            elif not re.fullmatch(r"\d{13}", identification):
+                self.send_json(400, {"error": "La cédula debe tener 10 dígitos o el RUC 13 dígitos."})
+                return
+            like_pattern = search_ruc + "%"
+            try:
+                result = run_shell(
+                    "PGPASSWORD=$(grep -o 'registry_api:[^@]*' ~/repos/Control_Optico/registry-api/.env | cut -d: -f2) "
+                    "psql -h 127.0.0.1 -p 5432 -U registry_api -d sri_registry -tAc "
+                    f"\"SELECT ruc, legal_name, province, canton, parish FROM public.sri_registry_pichincha "
+                    f"WHERE ruc LIKE '{like_pattern}' LIMIT 10;\"",
+                    timeout=30,
+                )
+                output = (result.get("stdout") or "").strip()
+                rows = []
+                if output:
+                    for line in output.split("\n"):
+                        line = line.strip()
+                        if not line:
+                            continue
+                        parts = line.split("|")
+                        if len(parts) >= 5:
+                            rows.append({
+                                "ruc": parts[0].strip(),
+                                "legal_name": parts[1].strip(),
+                                "province": parts[2].strip(),
+                                "canton": parts[3].strip(),
+                                "parish": parts[4].strip(),
+                            })
+                self.send_json(200, {"rows": rows, "count": len(rows)})
             except Exception as error:
                 self.send_json(500, {"error": str(error)})
             return
