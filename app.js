@@ -4445,17 +4445,27 @@ function renderSqlServer() {
       <button class="button button-primary" data-action="sql-refresh" type="button">Actualizar estado</button>
     </div>
     ${sqlServerError ? `<div class="privacy-banner"><span class="privacy-icon">!</span><div><strong>Error.</strong> ${escapeHtml(sqlServerError)}</div></div>` : ""}
-    <section class="stats-grid server-kpis" aria-label="Estado del registro SRI">
-      <article class="stat-card"><div class="stat-top"><span>Registro SRI</span><span class="stat-icon">🗄️</span></div><strong class="stat-value">${status?.reachable ? "Conectado" : "Sin datos"}</strong><span class="stat-hint">${status?.error ? escapeHtml(status.error) : "PostgreSQL puerto 5432 · API 3100"}</span></article>
-      <article class="stat-card"><div class="stat-top"><span>Base de datos</span><span class="stat-icon">📊</span></div><strong class="stat-value">sri_registry</strong><span class="stat-hint">Tabla: sri_registry_pichincha</span></article>
+    <section class="stats-grid server-kpis sql-kpis" aria-label="Estado del registro SRI">
+      <article class="stat-card sql-kpi-card">
+        <div class="sql-kpi-top"><span class="sql-kpi-icon">🗄️</span><span></span></div>
+        <div class="sql-kpi-label">Registro SRI</div>
+        <div class="sql-kpi-value">${status?.reachable ? "Conectado" : "Sin datos"}</div>
+        <div class="sql-kpi-hint">${status?.error ? escapeHtml(status.error) : "PostgreSQL puerto 5432 · API 3100"}</div>
+      </article>
+      <article class="stat-card sql-kpi-card">
+        <div class="sql-kpi-top"><span class="sql-kpi-icon">📊</span><span></span></div>
+        <div class="sql-kpi-label">Base de datos</div>
+        <div class="sql-kpi-value">sri_registry</div>
+        <div class="sql-kpi-hint">Tabla: sri_registry_pichincha</div>
+      </article>
     </section>
     <section class="server-grid">
-      <article class="panel server-panel">
+      <article class="panel server-panel sql-import-panel">
         <div class="panel-heading"><div><h2>Alimentar base de datos</h2><p>Importa un archivo CSV del padrón SRI (Pichincha, Cotopaxi, Cañar, Bolívar, etc.). Los registros se añaden sin reemplazar los existentes.</p></div></div>
         <div class="server-panel-body">
-          <form class="server-terminal-form" id="sql-import-form">
+          <form class="sql-import-form" id="sql-import-form">
             <div class="server-command-line"><span>Archivo CSV</span><input id="sql-csv-file" type="file" accept=".csv,text/csv" style="flex:1"></div>
-            <div class="server-command-line" style="margin-top:10px"><span>Modo</span><select id="sql-import-mode" style="flex:1"><option value="append">Añadir (no reemplaza)</option><option value="replace">Reemplazar todo</option></select></div>
+            <div class="server-command-line"><span>Modo</span><select id="sql-import-mode" style="flex:1"><option value="append">Añadir (no reemplaza)</option><option value="replace">Reemplazar todo</option></select></div>
             <button class="button button-primary" data-action="sql-import" type="button" ${sqlImportPending ? "disabled" : ""}>${sqlImportPending ? "Importando…" : "Importar padrón CSV"}</button>
           </form>
           <p class="dashboard-empty">Selecciona un archivo CSV del padrón SRI y pulsa «Importar padrón CSV». La importación se ejecuta en el teléfono y puede tardar varios minutos.</p>
@@ -4464,9 +4474,25 @@ function renderSqlServer() {
       <article class="panel server-panel">
         <div class="panel-heading"><div><h2>Estado del registro</h2><p>Información de la base de datos SRI en el servidor del teléfono.</p></div></div>
         <div class="server-panel-body">
-          <div class="server-info-grid">
-            <div><span>Estado</span><strong>${status?.reachable ? "Conectado (puerto 3100)" : (status?.error ? escapeHtml(status.error) : "No disponible")}</strong></div>
-            <div><span>Health</span><strong>${status?.reachable ? "OK" : "—"}</strong></div>
+          <div class="sql-status-grid">
+            <div class="sql-status-box">
+              <div class="sql-status-title">Estado</div>
+              <div class="sql-status-content">
+                <span class="sql-status-badge ${status?.reachable ? "is-online" : "is-offline"}"><span class="sql-dot"></span>${status?.reachable ? "Conectado (puerto 3100)" : "Sin datos"}</span>
+              </div>
+            </div>
+            <div class="sql-status-box">
+              <div class="sql-status-title">Health</div>
+              <div class="sql-status-content">${status?.reachable ? "OK" : "—"}</div>
+            </div>
+            <div class="sql-status-box">
+              <div class="sql-status-title">API local</div>
+              <div class="sql-status-content">Termux puerto 3100</div>
+            </div>
+            <div class="sql-status-box">
+              <div class="sql-status-title">Modo de importación</div>
+              <div class="sql-status-content">Append (acumula, no reemplaza)</div>
+            </div>
           </div>
         </div>
       </article>

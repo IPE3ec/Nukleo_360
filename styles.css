@@ -1926,3 +1926,157 @@ body[data-nucleo-theme="light"] .access-request-role {
   0%, 100% { opacity: 1; }
   50% { opacity: 0.7; }
 }
+
+/* SQL Server page styling */
+.sql-server-page-heading {
+  margin-bottom: 24px;
+}
+.sql-kpi-card {
+  background: var(--card-bg, #fff);
+  border: 1px solid var(--border-color, #e2e8f0);
+  border-radius: 12px;
+  padding: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.sql-kpi-top {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.sql-kpi-icon {
+  font-size: 24px;
+  width: 44px;
+  height: 44px;
+  border-radius: 12px;
+  background: #f1f5f9;
+  color: #2563eb;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.sql-kpi-label {
+  font-size: 12px;
+  color: #64748b;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  font-weight: 600;
+}
+.sql-kpi-value {
+  font-size: 20px;
+  font-weight: 700;
+  color: #0f172a;
+  word-break: break-word;
+}
+.sql-kpi-hint {
+  font-size: 13px;
+  color: #64748b;
+  margin-top: 4px;
+}
+.sql-import-panel .server-panel-body {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: 24px;
+}
+.sql-import-form {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  border: 1px solid var(--border-color, #e2e8f0);
+  border-radius: 12px;
+  padding: 20px;
+  background: #f8fafc;
+}
+.sql-command-line {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+.sql-command-line span {
+  font-weight: 600;
+  color: #334155;
+  min-width: 90px;
+}
+.sql-command-line select {
+  flex: 1;
+  min-width: 180px;
+  padding: 10px 14px;
+  border: 1px solid var(--border-color, #e2e8f0);
+  border-radius: 8px;
+  background: #fff;
+  font-size: 14px;
+}
+.sql-command-line input[type="file"] {
+  flex: 1;
+  min-width: 200px;
+  padding: 10px 12px;
+  border: 1px solid var(--border-color, #e2e8f0);
+  border-radius: 8px;
+  background: #fff;
+  font-size: 14px;
+}
+.sql-import-panel .button {
+  width: 100%;
+  padding: 12px 20px;
+  font-weight: 600;
+}
+.sql-status-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 16px;
+}
+.sql-status-box {
+  background: var(--card-bg, #fff);
+  border: 1px solid var(--border-color, #e2e8f0);
+  border-radius: 12px;
+  padding: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.sql-status-title {
+  font-size: 13px;
+  color: #64748b;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  font-weight: 600;
+}
+.sql-status-content {
+  font-size: 15px;
+  color: #0f172a;
+  font-weight: 500;
+}
+.sql-status-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  border-radius: 20px;
+  font-size: 12px;
+  font-weight: 600;
+}
+.sql-status-badge.is-online {
+  background: #dcfce7;
+  color: #166534;
+}
+.sql-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #22c55e;
+  box-shadow: 0 0 6px rgba(34,197,94,0.6);
+}
+
+@media (max-width: 720px) {
+  .sql-status-grid { grid-template-columns: 1fr; }
+  .sql-command-line { flex-direction: column; align-items: stretch; }
+  .sql-command-line span { min-width: auto; }
+}
+
+.sql-status-badge.is-offline {
+  background: #fee2e2;
+  color: #991b1b;
+}
