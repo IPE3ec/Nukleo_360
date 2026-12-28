@@ -57,6 +57,7 @@ const MODULES = {
       { key: "completedWorkCount", label: "Trabajos realizados" },
       { key: "phone", label: "Teléfono" },
       { key: "email", label: "Correo" },
+      { key: "pdfs", label: "PDFs" },
       { key: "status", label: "Estado", badge: true }
     ]
   },
@@ -1479,6 +1480,7 @@ async function openNotification(item) {
     if (activeView === "development") void loadOpticaAccessRequests();
     if (activeView === "products") void loadLocalProductCatalog();
     if (activeView === "calendar") void loadCalendarEvents();
+    if (activeView === "clients") void loadClientesFromSqlServer();
   } catch (error) {
     notify(`No se pudo abrir la notificación: ${error.message}`, true);
   }
@@ -2389,6 +2391,13 @@ function renderCell(record, column) {
   const value = record[column.key] ?? (column.legacyKey ? record[column.legacyKey] : undefined);
   if (column.key === "completedWorkCount") {
     return `<span class="client-work-count" title="Proyectos vinculados con estado Completado">${completedWorkCountForClient(record)}</span>`;
+  }
+  if (column.key === "pdfs") {
+    const pdfs = record.pdfs || record.fuente_pdf || [];
+    const list = Array.isArray(pdfs) ? pdfs : [];
+    if (!list.length) return "<span style='color:#999'>—</span>";
+    const links = list.map(p => `<a href="${escapeHtml(productSourceUrl(p))}" target="_blank" rel="noopener" style="color:#00685e;text-decoration:underline;font-size:11px;display:block;margin:1px 0;" title="${escapeHtml(p)}">${escapeHtml(p.split("/").pop())}</a>`).join("");
+    return `<div class="client-pdf-list">${links}</div>`;
   }
   if (column.badge) return `<span class="status-badge" data-status="${escapeHtml(value)}">${escapeHtml(value || "Sin estado")}</span>`;
   if (column.currency) return escapeHtml(currency(value));
@@ -4331,6 +4340,41 @@ async function loadRegistryStatus() {
   }
 }
 
+async function loadClientesFromSqlServer() {
+  const baseUrl = serverControlBaseUrl();
+  if (!baseUrl) return;
+  try {
+    const response = await fetch(`${baseUrl}/api/server/clientes`, {
+      cache: "no-store",
+      headers: {
+        Accept: "application/json",
+        Authorization: `Bearer ${await currentUser.getIdToken()}`,
+      },
+    });
+    if (!response.ok) throw new Error(`HTTP ${response.status}`);
+    const result = await response.json();
+    const clientes = result.clientes || [];
+    data.clients = clientes.map((c) => ({
+      id: String(c.id),
+      name: c.nombre || "",
+      organization: c.ciudad || "",
+      businessType: "",
+      registrationDate: c.created_at || "",
+      phone: c.telefono || "",
+      email: c.email || "",
+      status: c.estado || "Por revisar",
+      notes: c.notas || "",
+      sourcePath: Array.isArray(c.fuente_pdf) ? c.fuente_pdf.join(" | ") : "",
+      pdfs: Array.isArray(c.fuente_pdf) ? c.fuente_pdf : [],
+      completedWorkCount: Array.isArray(c.trabajos) ? c.trabajos.length : 0,
+      _fromSql: true,
+    }));
+    if (activeView === "clients") render();
+  } catch (error) {
+    console.warn("No se pudieron cargar clientes del servidor SQL:", error.message);
+  }
+}
+
 async function runServerAction(action, confirmation = "") {
   if (currentRole !== "superadmin") return;
   showSystemLoading("Controlando servidor...", "NUKLEO 360 está ejecutando la acción");
@@ -4897,6 +4941,62 @@ async function handleSubmit(event) {
       record.salePrice = Math.round(Number(record.distributorPrice) * 1.3 * 100) / 100;
     }
     if (moduleKey === "development") validateDevelopmentLicense(record);
+    if (moduleKey === "clients") {
+      const baseUrl = serverControlBaseUrl();
+      if (!baseUrl) throw new Error("No hay servidor configurado.");
+      const clientes = data.clients.filter((c) => c._fromSql);
+      const existingSql = clientes.find((c) => c.id === record.id);
+      const payload = {
+        nombre: record.name,
+        telefono: record.phone,
+        email: record.email,
+        direccion: "",
+        ciudad: record.organization,
+        estado: record.status,
+        notas: record.notes,
+        fuente_pdf: record.pdfs || [],
+        trabajos: [],
+      };
+      if (existingSql) {
+        const updResponse = await fetch(`${baseUrl}/api/server/clientes/${record.id}`, {
+          method: "PUT",
+          headers: {
+            "Content-Type": "application/json",
+            Accept: "application/json",
+            Authorization: `Bearer ${await currentUser.getIdToken()}`,
+          },
+          body: JSON.stringify(payload),
+        });
+        if (!updResponse.ok) {
+          const err = await updResponse.json().catch(() => ({}));
+          throw new Error(err.error || `HTTP ${updResponse.status}`);
+        }
+      } else {
+        const insResponse = await fetch(`${baseUrl}/api/server/clientes`, {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            Accept: "application/json",
+            Authorization: `Bearer ${await currentUser.getIdToken()}`,
+          },
+          body: JSON.stringify(payload),
+        });
+        if (!insResponse.ok) {
+          const err = await insResponse.json().catch(() => ({}));
+          throw new Error(err.error || `HTTP ${insResponse.status}`);
+        }
+      }
+      await loadClientesFromSqlServer();
+      const query = document.querySelector("#record-search")?.value || "";
+      closeModal();
+      render(query);
+      notify(existingSql ? "Cliente actualizado." : "Cliente guardado.", false);
+      hideSystemLoading();
+      delete recordForm.dataset.saving;
+      submitButton.innerHTML = originalButtonContent;
+      submitButton.disabled = false;
+      return;
+    }
     const result = await managementRequest("upsert", { module: moduleKey, record });
     const savedRecord = result.record || {
       ...record,
@@ -4945,13 +5045,32 @@ async function deleteRecord(id, button) {
   button.setAttribute("aria-label", "Eliminando registro");
   button.innerHTML = '<span class="button-spinner" aria-hidden="true"></span>';
   try {
-    const result = await managementRequest("delete", { module: activeView, id });
-    data[activeView] = data[activeView].filter((item) => item.id !== id);
-    render(document.querySelector("#record-search")?.value || "");
-    const warning = Array.isArray(result.notificationErrors) && result.notificationErrors.length
-      ? ` Registro eliminado, pero: ${result.notificationErrors.join(" ")}`
-      : "";
-    notify(warning || "Registro eliminado.", Boolean(warning));
+    if (activeView === "clients") {
+      const baseUrl = serverControlBaseUrl();
+      if (!baseUrl) throw new Error("No hay servidor configurado.");
+      const delResponse = await fetch(`${baseUrl}/api/server/clientes/${id}`, {
+        method: "DELETE",
+        headers: {
+          Accept: "application/json",
+          Authorization: `Bearer ${await currentUser.getIdToken()}`,
+        },
+      });
+      if (!delResponse.ok) {
+        const err = await delResponse.json().catch(() => ({}));
+        throw new Error(err.error || `HTTP ${delResponse.status}`);
+      }
+      data.clients = data.clients.filter((item) => item.id !== id);
+      render(document.querySelector("#record-search")?.value || "");
+      notify("Cliente eliminado.", false);
+    } else {
+      const result = await managementRequest("delete", { module: activeView, id });
+      data[activeView] = data[activeView].filter((item) => item.id !== id);
+      render(document.querySelector("#record-search")?.value || "");
+      const warning = Array.isArray(result.notificationErrors) && result.notificationErrors.length
+        ? ` Registro eliminado, pero: ${result.notificationErrors.join(" ")}`
+        : "";
+      notify(warning || "Registro eliminado.", Boolean(warning));
+    }
   } catch (error) {
     notify(error.message, true);
   } finally {
