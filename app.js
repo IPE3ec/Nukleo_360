@@ -340,6 +340,7 @@ let sqlServerError = "";
 let sqlServerStatus = null;
 let sqlImportPending = null;
 let sqlSelectedFileName = "";
+let sqlSelectedFile = null;
 let sqlLookupPending = null;
 let sqlLookupResults = null;
 let sqlLookupError = "";
@@ -5188,8 +5189,7 @@ content.addEventListener("click", async (event) => {
     render();
   }
   if (target.dataset.action === "sql-import") {
-    const input = document.querySelector("#sql-csv-file");
-    const file = input?.files?.[0];
+    const file = sqlSelectedFile || document.querySelector("#sql-csv-file")?.files?.[0];
     if (!file) { notify("Selecciona un archivo CSV.", true); return; }
     const mode = document.querySelector("#sql-import-mode")?.value || "append";
     const reader = new FileReader();
@@ -5214,6 +5214,7 @@ content.addEventListener("click", async (event) => {
         const imported = result?.result?.importedRows ?? 0;
         const input = document.querySelector("#sql-csv-file");
         if (input) input.value = "";
+        sqlSelectedFile = null;
         sqlSelectedFileName = "";
         const label = document.querySelector("#sql-selected-file");
         if (label) label.textContent = "";
@@ -5368,10 +5369,11 @@ content.addEventListener("change", (event) => {
     event.target.value = "";
   } else if (event.target.id === "sql-csv-file") {
     const [file] = event.target.files;
+    sqlSelectedFile = file || null;
     sqlSelectedFileName = file ? file.name : "";
     const label = document.querySelector("#sql-selected-file");
     if (label) label.textContent = sqlSelectedFileName ? `Seleccionado: ${escapeHtml(sqlSelectedFileName)}` : "";
-    render();
+    // Don't re-render: it destroys the file input and loses the selected file
   } else if (event.target.id === "sql-lookup-id") {
     const val = event.target.value.trim();
     const hint = document.querySelector("#sql-lookup-hint");
