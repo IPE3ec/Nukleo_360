@@ -4379,7 +4379,11 @@ async function loadClientesFromSqlServer() {
       sourcePath: Array.isArray(c.fuente_pdf) ? c.fuente_pdf.join(" | ") : "",
       pdfs: Array.isArray(c.fuente_pdf) ? c.fuente_pdf : [],
       completedWorkCount: (() => {
-        try { return Array.isArray(JSON.parse(c.trabajos || "[]")) ? JSON.parse(c.trabajos || "[]").length : 0; } catch { return 0; }
+        try {
+          const t = c.trabajos;
+          const arr = typeof t === "string" ? JSON.parse(t || "[]") : (Array.isArray(t) ? t : []);
+          return arr.length;
+        } catch { return 0; }
       })(),
       _fromSql: true,
     }));
