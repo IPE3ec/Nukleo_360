@@ -329,6 +329,8 @@ let rewardsRedemptionSubmitting = false;
 let serverStatus = null;
 let serverStatusLoading = false;
 let serverStatusError = "";
+let registryStatus = null;
+let registryStatusLoading = false;
 let serverCommand = "";
 let serverCommandPending = "";
 let serverCommandHistory = [];
@@ -740,7 +742,7 @@ async function activateView(view) {
     else if (view === "development") await loadOpticaAccessRequests();
     else if (view === "products") await loadLocalProductCatalog();
     else if (view === "calendar") await loadCalendarEvents();
-    else if (view === "servers") await loadServerStatus();
+    else if (view === "servers") { await loadServerStatus(); await loadRegistryStatus(); }
     else await Promise.resolve();
   } finally {
     closeMobileNavigation();
@@ -4296,6 +4298,25 @@ async function loadServerStatus() {
   }
 }
 
+async function loadRegistryStatus() {
+  if (currentRole !== "superadmin") return;
+  registryStatusLoading = true;
+  try {
+    const response = await fetch(`${serverControlBaseUrl()}/api/server/registry`, {
+      cache: "no-store",
+      headers: { Accept: "application/json", Authorization: `Bearer ${await currentUser.getIdToken()}` },
+    });
+    const result = await response.json();
+    if (!response.ok) throw new Error(result.error || "No se pudo consultar el registro SRI.");
+    registryStatus = result;
+  } catch (error) {
+    registryStatus = { reachable: false, error: error.message || "No se pudo conectar con el registro SRI." };
+  } finally {
+    registryStatusLoading = false;
+    if (activeView === "servers") render();
+  }
+}
+
 async function runServerAction(action, confirmation = "") {
   if (currentRole !== "superadmin") return;
   showSystemLoading("Controlando servidor...", "NUKLEO 360 está ejecutando la acción");
@@ -4457,6 +4478,20 @@ function renderServers() {
       <article class="panel server-panel">
         <div class="panel-heading"><div><h2>Procesos principales</h2><p>Consumo actual reportado por Termux.</p></div></div>
         <div class="server-process-list">${processes.length ? processes.map((process) => `<div><strong>${escapeHtml(process.name)}</strong><span>PID ${escapeHtml(process.pid)} · CPU ${escapeHtml(process.cpu)} · RAM ${escapeHtml(process.memory)}%</span></div>`).join("") : '<p class="dashboard-empty">No hay procesos disponibles.</p>'}</div>
+      </article>
+      <article class="panel server-panel">
+        <div class="panel-heading"><div><h2>Registro SRI (cédulas)</h2><p>Base de datos del padrón SRI de Pichincha en el teléfono.</p></div><span class="status-badge ${registryStatus?.reachable ? "is-online" : ""}">${registryStatus?.reachable ? "Activo" : "Sin datos"}</span></div>
+        <div class="server-panel-body">
+          <div class="server-info-grid">
+            <div><span>Estado</span><strong>${registryStatus?.reachable ? "Conectado (puerto 3100)" : (registryStatus?.error ? escapeHtml(registryStatus.error) : "No disponible")}</strong></div>
+            <div><span>Health</span><strong>${registryStatus?.reachable ? "OK" : "—"}</strong></div>
+          </div>
+          <form class="server-terminal-form" id="registry-import-form">
+            <div class="server-command-line"><span>CSV</span><input id="registry-csv-path" type="text" autocomplete="off" placeholder="/sdcard/Download/SRI_RUC_Pichincha.csv"></div>
+            <button class="button button-primary" data-action="registry-import" type="button">Importar padrón</button>
+          </form>
+          <p class="dashboard-empty">La importación se ejecuta en el teléfono y puede tardar varios minutos. Revisa los logs del servidor.</p>
+        </div>
       </article>
     </section>`;
 }
@@ -4835,6 +4870,7 @@ content.addEventListener("submit", (event) => {
 window.setInterval(() => {
   if (activeView === "servers" && currentRole === "superadmin" && !document.hidden) {
     void loadServerStatus();
+    void loadRegistryStatus();
   }
 }, 5000);
 
@@ -5009,6 +5045,13 @@ content.addEventListener("click", (event) => {
   if (target.dataset.action === "server-terminal-fill") {
     serverCommand = target.dataset.command || "";
     render();
+  }
+  if (target.dataset.action === "registry-import") {
+    const csvPath = String(document.querySelector("#registry-csv-path")?.value || "").trim();
+    if (!csvPath) { notify("Indica la ruta del CSV en el teléfono.", true); return; }
+    serverCommandPending = `cd ~/repos/Control_Optico/registry-api && set -a && . ./.env && set +a && npm run import -- ${csvPath}`;
+    render();
+    return;
   }
   if (target.dataset.action === "more-documents") {
     documentLimit += 100;

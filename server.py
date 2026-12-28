@@ -233,6 +233,16 @@ def server_status():
     }
 
 
+def registry_status():
+    import urllib.request, urllib.error
+    try:
+        with urllib.request.urlopen("http://127.0.0.1:3100/healthz", timeout=3) as response:
+            payload = json.loads(response.read().decode("utf-8"))
+            return {"reachable": True, "status": payload, "error": None}
+    except Exception as error:
+        return {"reachable": False, "status": None, "error": str(error)}
+
+
 def audit_server_action(action, command, result):
     audit_file = Path.home() / ".local" / "share" / "nukleo-server-actions.jsonl"
     audit_file.parent.mkdir(parents=True, exist_ok=True)
@@ -837,6 +847,9 @@ class AlmaHandler(SimpleHTTPRequestHandler):
         request = urlsplit(self.path)
         if request.path == "/api/server/status":
             self.send_json(200, server_status())
+            return
+        if request.path == "/api/server/registry":
+            self.send_json(200, registry_status())
             return
         if request.path == "/api/product-catalog":
             try:
