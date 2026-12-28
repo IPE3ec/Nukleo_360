@@ -48,6 +48,15 @@ El manual técnico, incluidas las rutas de datos y los límites de seguridad, ap
 
 ## Bitácora de cambios confirmados
 
+- Se creó la base de datos `clientes` en PostgreSQL local (Termux, puerto 5433) con 49 clientes migrados desde 262 PDFs de la carpeta `ADMINISTRATIVO/CLIENTES`.
+- Se agregaron endpoints CRUD en `server.py` para la tabla `clientes`:
+  - `GET /api/server/clientes` — listar todos (con filtro `?search=`) o uno por ID (`/api/server/clientes/:id`)
+  - `POST /api/server/clientes` — crear cliente
+  - `PUT /api/server/clientes/:id` — actualizar cliente
+  - `DELETE /api/server/clientes/:id` — eliminar cliente
+- Se corrigió `run_shell()` para aceptar variable `env` y aumentar el límite de output a 2 MB.
+- Se corrigió `read_battery_status()` que faltaba su declaración `def`.
+
 - Se corrigió la detección de puertos en Termux: ahora el probe activo también prueba la IP local (Tailscale) además de 127.0.0.1, por lo que se detectan los servicios en puertos 8000 y 8001.
 - Se añadió un botón **Copiar bitácora** en la pestaña Léeme primero para copiar el contenido de la bitácora al portapapeles.
 
