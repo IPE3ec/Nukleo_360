@@ -4417,6 +4417,9 @@ function renderServers() {
   const ports = Array.isArray(status?.ports) ? status.ports : [];
   const processes = Array.isArray(status?.processes) ? status.processes : [];
   const tailscale = status?.tailscale || {};
+  const cpuTempEntry = Array.isArray(temperatures) ? temperatures.find((t) => String(t.label || "").toLowerCase().includes("cpu")) : null;
+  const cpuTemp = cpuTempEntry?.celsius != null ? cpuTempEntry.celsius : (temperatures[0]?.celsius != null ? temperatures[0].celsius : null);
+  const cpuTempLabel = cpuTempEntry?.label || (temperatures[0]?.label || "sensores del sistema");
   return `
     <div class="page-heading server-page-heading">
       <div><p class="eyebrow">REALME GT · TERMINUX</p><h1>Servidores</h1><p>Monitoreo y control remoto del equipo, servicios y terminal.</p></div>
@@ -4424,8 +4427,8 @@ function renderServers() {
     </div>
     ${serverStatusError ? `<div class="privacy-banner"><span class="privacy-icon">!</span><div><strong>No disponible.</strong> ${escapeHtml(serverStatusError)} Abre NUKLEO 360 desde el servidor local o por Tailscale HTTPS.</div></div>` : ""}
     <section class="stats-grid server-kpis" aria-label="Estado del servidor">
-      <article class="stat-card"><div class="stat-top"><span>Batería</span><span class="stat-icon">▰</span></div><strong class="stat-value">${battery.level != null ? `${battery.level}%` : "—"}</strong><span class="stat-hint">${escapeHtml(battery.status || "desconocido")}${battery.temperature != null ? ` · ${battery.temperature} °C` : ""}</span></article>
-      <article class="stat-card"><div class="stat-top"><span>Temperatura</span><span class="stat-icon">◒</span></div><strong class="stat-value">${temperatures[0]?.celsius != null ? `${temperatures[0].celsius} °C` : "—"}</strong><span class="stat-hint">${escapeHtml(temperatures[0]?.label || "CPU / batería")}</span></article>
+      <article class="stat-card"><div class="stat-top"><span>Batería</span><span class="stat-icon">▰</span></div><strong class="stat-value">${battery.level != null ? `${battery.level}%` : "No disponible"}</strong><span class="stat-hint">${escapeHtml(battery.status || "desconocido")}${battery.temperature != null ? ` · ${battery.temperature} °C` : ""}</span></article>
+      <article class="stat-card"><div class="stat-top"><span>Temperatura CPU</span><span class="stat-icon">◒</span></div><strong class="stat-value">${cpuTemp != null ? `${cpuTemp} °C` : "—"}</strong><span class="stat-hint">${escapeHtml(cpuTempLabel || "sensores del sistema")}</span></article>
       <article class="stat-card"><div class="stat-top"><span>Memoria</span><span class="stat-icon">▦</span></div><strong class="stat-value">${memory.used != null && memory.total != null ? `${formatBytes(memory.used * 1024)} / ${formatBytes(memory.total * 1024)}` : "—"}</strong><span class="stat-hint">${memory.available != null ? `${formatBytes(memory.available * 1024)} disponible` : "Memoria del sistema"}</span></article>
       <article class="stat-card"><div class="stat-top"><span>Almacenamiento</span><span class="stat-icon">◫</span></div><strong class="stat-value">${storage.used != null ? formatBytes(storage.used) : "—"}</strong><span class="stat-hint">${storage.free != null ? `${formatBytes(storage.free)} libre` : "Espacio de Termux"}</span></article>
     </section>
@@ -4439,7 +4442,19 @@ function renderServers() {
             <div><span>Equipo</span><strong>${escapeHtml(status?.hostname || "Realme GT")}</strong></div>
             <div><span>Actividad</span><strong>${formatUptime(status?.uptimeSeconds)}</strong></div>
           </div>
-          <div class="server-port-list">${ports.length ? ports.map((port) => `<button class="server-port" data-action="server-terminal-fill" data-command="curl -I --max-time 3 http://127.0.0.1:${port}/" type="button"><strong>${port}</strong><span>Puerto activo</span></button>`).join("") : '<p class="dashboard-empty">No hay puertos detectados.</p>'}</div>
+          <div class="server-port-list">
+            ${[
+              [8765, "NUKLEO 360"],
+              [8000, "Servidor producción"],
+              [8001, "Servidor staging"],
+              [8100, "Control Óptico"],
+              [11434, "Ollama"],
+              [3100, "Registro SRI"],
+            ].map(([port, name]) => {
+              const active = ports.includes(port);
+              return `<button class="server-port ${active ? "is-active" : ""}" data-action="server-terminal-fill" data-command="curl -I --max-time 3 http://127.0.0.1:${port}/" type="button"><span class="port-dot ${active ? "is-online" : "is-offline"}"></span><strong>${name}</strong><span>${active ? "Activo (puerto ${port})" : "Inactivo"}</span></button>`;
+            }).join("")}
+          </div>
         </div>
       </article>
       <article class="panel server-panel">
@@ -5467,6 +5482,7 @@ window.addEventListener("appinstalled", () => {
 });
 
 const APP_VERSION = (window.ALMA_CONFIG && window.ALMA_CONFIG.appVersion) || "v1.0.0";
+let swUpdateReady = false;
 
 if ("serviceWorker" in navigator && location.protocol !== "file:") {
   window.addEventListener("load", () => {
@@ -5476,10 +5492,9 @@ if ("serviceWorker" in navigator && location.protocol !== "file:") {
         if (!installingWorker) return;
         installingWorker.addEventListener("statechange", () => {
           if (installingWorker.state === "installed" && navigator.serviceWorker.controller) {
-            notify("Hay una actualización de NUKLEO 360 disponible. Refrescando la aplicación…", false);
-            setTimeout(() => {
-              window.location.reload();
-            }, 1500);
+            swUpdateReady = true;
+            render();
+            notify("Hay una actualización de NUKLEO 360 disponible. Pulsa «Actualizar versión» para aplicarla.", false);
           }
         });
       }).catch(() => {});
@@ -5493,4 +5508,14 @@ const versionBadge = document.createElement("div");
 versionBadge.className = "app-version-badge";
 versionBadge.title = "Versión de NUKLEO 360";
 versionBadge.textContent = `NUKLEO 360 · ${APP_VERSION}`;
+if (swUpdateReady) {
+  versionBadge.classList.add("is-update-ready");
+  versionBadge.textContent = `NUKLEO 360 · ${APP_VERSION}  ·  ¡Actualización disponible!`;
+}
+versionBadge.addEventListener("click", () => {
+  if (swUpdateReady) {
+    swUpdateReady = false;
+    window.location.reload();
+  }
+});
 document.body.appendChild(versionBadge);
