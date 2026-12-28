@@ -222,7 +222,7 @@ def server_status():
         "timestamp": datetime.now(timezone.utc).isoformat(),
         "hostname": os.uname().nodename,
         "uptimeSeconds": read_uptime_seconds(),
-        "load": os.getloadavg(),
+        "load": (os.getloadavg() if hasattr(os, "getloadavg") else None),
         "battery": read_battery_status(),
         "temperatures": read_temperatures(),
         "memory": read_memory(),
