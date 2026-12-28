@@ -4374,6 +4374,7 @@ async function loadClientesFromSqlServer() {
     if (activeView === "clients") render();
   } catch (error) {
     console.warn("No se pudieron cargar clientes del servidor SQL:", error.message);
+    if (activeView === "clients") notify("No se pudieron cargar los clientes del servidor: " + error.message, true);
   }
 }
 

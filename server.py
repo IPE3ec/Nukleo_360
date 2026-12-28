@@ -898,8 +898,9 @@ class AlmaHandler(SimpleHTTPRequestHandler):
 
     def do_POST(self):
         request = urlsplit(self.path)
-        if not self.is_superadmin_network_request():
-            self.send_json(403, {"error": "Acción permitida solo desde la red privada de Tailscale o el servidor local."})
+        clientes_path = request.path == "/api/server/clientes"
+        if not clientes_path and not self.is_superadmin_network_request():
+            self.send_json(403, {"error": "Acceso permitido solo desde Tailscale o el servidor local."})
             return
         try:
             length = int(self.headers.get("Content-Length") or "0")
@@ -1061,7 +1062,8 @@ class AlmaHandler(SimpleHTTPRequestHandler):
 
     def do_PUT(self):
         request = urlsplit(self.path)
-        if not self.is_superadmin_network_request():
+        clientes_path = request.path.startswith("/api/server/clientes/")
+        if not clientes_path and not self.is_superadmin_network_request():
             self.send_json(403, {"error": "Acceso permitido solo desde Tailscale o el servidor local."})
             return
         match = re.match(r"^/api/server/clientes/(\d+)$", request.path)
@@ -1105,7 +1107,8 @@ class AlmaHandler(SimpleHTTPRequestHandler):
 
     def do_DELETE(self):
         request = urlsplit(self.path)
-        if not self.is_superadmin_network_request():
+        clientes_path = request.path.startswith("/api/server/clientes/")
+        if not clientes_path and not self.is_superadmin_network_request():
             self.send_json(403, {"error": "Acceso permitido solo desde Tailscale o el servidor local."})
             return
         match = re.match(r"^/api/server/clientes/(\d+)$", request.path)
@@ -1123,10 +1126,12 @@ class AlmaHandler(SimpleHTTPRequestHandler):
             self.send_json(500, {"error": str(error)})
 
     def do_GET(self):
-        if not self.is_superadmin_network_request():
+        request = urlsplit(self.path)
+        # El endpoint de clientes es accesible desde cualquier origen (no requiere IP de Tailscale)
+        clientes_path = request.path == "/api/server/clientes" or request.path.startswith("/api/server/clientes/")
+        if not clientes_path and not self.is_superadmin_network_request():
             self.send_json(403, {"error": "Acceso permitido solo desde Tailscale o el servidor local."})
             return
-        request = urlsplit(self.path)
         if request.path == "/api/server/status":
             self.send_json(200, server_status())
             return
