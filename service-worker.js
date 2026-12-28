@@ -6,9 +6,9 @@ const APP_SHELL = [
   "./LEEME_PRIMERO.md",
   "./README.md",
   "./login.html",
-  "./styles.css?v=83",
-  "./app.js?v=89",
-  "./favicon.ico?v=11",
+  "./styles.css?v=84",
+  "./app.js?v=90",
+  "./favicon.ico?v=12",
   "./assets/nucleo360-192.png?v=10",
   "./assets/nucleo360-512.png?v=10",
   "./assets/nucleo360-favicon.png?v=11",
@@ -43,10 +43,11 @@ self.addEventListener("activate", (event) => {
 
 self.addEventListener("fetch", (event) => {
   if (event.request.method !== "GET") return;
+  if (event.request.mode === "navigate") return;
   if (!SHELL_URLS.has(event.request.url)) return;
   event.respondWith((async () => {
     try {
-      const request = new Request(event.request, { cache: "no-cache" });
+      const request = new Request(event.request, { cache: "reload" });
       const response = await fetch(request);
       if (response.ok) {
         const cache = await caches.open(CACHE_NAME);
