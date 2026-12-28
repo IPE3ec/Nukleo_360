@@ -1,4 +1,4 @@
-const CACHE_NAME = "ipe3-alma-shell-v107";
+const CACHE_NAME = "ipe3-alma-shell-v108";
 const LEGACY_CACHE_NAME = "ipe3-v3.0.0";
 const APP_SHELL = [
   "./",

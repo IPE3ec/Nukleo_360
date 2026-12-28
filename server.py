@@ -1,4 +1,5 @@
 import json
+import base64
 import ipaddress
 import mimetypes
 import os
@@ -823,6 +824,36 @@ class AlmaHandler(SimpleHTTPRequestHandler):
             result = execute_server_action(action)
             self.send_json(200 if result["exitCode"] in {0, 124} else 500, {
                 "action": action,
+                "result": result,
+            })
+            return
+        if request.path == "/api/server/import-csv":
+            filename = str(payload.get("filename") or "import.csv").strip()
+            data_b64 = str(payload.get("data") or "").strip()
+            if not data_b64:
+                self.send_json(400, {"error": "No se recibió ningún archivo."})
+                return
+            try:
+                raw = base64.b64decode(data_b64, validate=True)
+            except Exception:
+                self.send_json(400, {"error": "El archivo no es base64 válido."})
+                return
+            if len(raw) > 60 * 1024 * 1024:
+                self.send_json(413, {"error": "El archivo supera 60 MB."})
+                return
+            target_dir = Path.home() / "sri_csv"
+            target_dir.mkdir(parents=True, exist_ok=True)
+            safe_name = "".join(c for c in filename if c.isalnum() or c in "._-").strip() or "import.csv"
+            if not safe_name.lower().endswith(".csv"):
+                safe_name += ".csv"
+            target_file = target_dir / safe_name
+            target_file.write_bytes(raw)
+            result = run_shell(
+                f"cd ~/repos/Control_Optico/registry-api && set -a && . ./.env && set +a && npm run import -- {target_file}",
+                timeout=590,
+            )
+            self.send_json(200 if result.get("exitCode") == 0 else 500, {
+                "file": str(target_file),
                 "result": result,
             })
             return

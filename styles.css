@@ -1886,3 +1886,21 @@ body[data-nucleo-theme="light"] .access-request-role {
   .app-footer { margin: 0 14px; }
   .main-nav { max-height: calc(100vh - 150px); }
 }
+
+.app-version-badge {
+  position: fixed;
+  bottom: 8px;
+  right: 8px;
+  z-index: 9999;
+  font-size: 11px;
+  padding: 4px 8px;
+  border-radius: 4px;
+  background: rgba(0,0,0,0.55);
+  color: #e8e8e8;
+  border: 1px solid rgba(255,255,255,0.25);
+  pointer-events: auto;
+  user-select: none;
+}
+@media (max-width: 720px) {
+  .app-version-badge { bottom: 12px; right: 12px; font-size: 10px; padding: 3px 6px; }
+}

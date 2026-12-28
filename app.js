@@ -333,6 +333,7 @@ let registryStatus = null;
 let registryStatusLoading = false;
 let serverCommand = "";
 let serverCommandPending = "";
+let serverImportPending = null;
 let serverCommandHistory = [];
 let serverPollingTimer = null;
 let rewardsRequestSequence = 0;
@@ -4487,8 +4488,8 @@ function renderServers() {
             <div><span>Health</span><strong>${registryStatus?.reachable ? "OK" : "—"}</strong></div>
           </div>
           <form class="server-terminal-form" id="registry-import-form">
-            <div class="server-command-line"><span>CSV</span><input id="registry-csv-path" type="text" autocomplete="off" placeholder="/sdcard/Download/SRI_RUC_Pichincha.csv"></div>
-            <button class="button button-primary" data-action="registry-import" type="button">Importar padrón</button>
+            <div class="server-command-line"><span>CSV</span><input id="registry-csv-file" type="file" accept=".csv,text/csv" style="flex:1"></div>
+            <button class="button button-primary" data-action="registry-import" type="button" ${serverImportPending ? "disabled" : ""}>${serverImportPending ? "Importando…" : "Importar padrón"}</button>
           </form>
           <p class="dashboard-empty">La importación se ejecuta en el teléfono y puede tardar varios minutos. Revisa los logs del servidor.</p>
         </div>
@@ -5047,10 +5048,38 @@ content.addEventListener("click", (event) => {
     render();
   }
   if (target.dataset.action === "registry-import") {
-    const csvPath = String(document.querySelector("#registry-csv-path")?.value || "").trim();
-    if (!csvPath) { notify("Indica la ruta del CSV en el teléfono.", true); return; }
-    serverCommandPending = `cd ~/repos/Control_Optico/registry-api && set -a && . ./.env && set +a && npm run import -- ${csvPath}`;
-    render();
+    const input = document.querySelector("#registry-csv-file");
+    const file = input?.files?.[0];
+    if (!file) { notify("Selecciona un archivo CSV.", true); return; }
+    const reader = new FileReader();
+    reader.onload = async () => {
+      const b64 = reader.result.split(",")[1] || "";
+      try {
+        serverImportPending = file.name;
+        render();
+        const token = currentUser ? await currentUser.getIdToken() : "";
+        const response = await fetch(`${serverControlBaseUrl()}/api/server/import-csv`, {
+          method: "POST",
+          headers: {
+            Accept: "application/json",
+            "Content-Type": "application/json",
+            ...(token ? { Authorization: `Bearer ${token}` } : {}),
+          },
+          body: JSON.stringify({ filename: file.name, data: b64 }),
+        });
+        const result = await response.json();
+        if (!response.ok) throw new Error(result.error || "La importación falló.");
+        const imported = result?.result?.importedRows ?? "desconocido";
+        notify(`Importación terminada: ${imported} registros.`, false);
+      } catch (error) {
+        notify("No se pudo importar el CSV: " + (error && error.message ? error.message : error), true);
+      } finally {
+        serverImportPending = null;
+        render();
+      }
+    };
+    reader.onerror = () => { notify("No se pudo leer el archivo.", true); };
+    reader.readAsDataURL(file);
     return;
   }
   if (target.dataset.action === "more-documents") {
@@ -5437,10 +5466,31 @@ window.addEventListener("appinstalled", () => {
   deferredInstallPrompt = null;
 });
 
+const APP_VERSION = (window.ALMA_CONFIG && window.ALMA_CONFIG.appVersion) || "v1.0.0";
+
 if ("serviceWorker" in navigator && location.protocol !== "file:") {
   window.addEventListener("load", () => {
-    navigator.serviceWorker.register("./service-worker.js").catch(() => {
+    navigator.serviceWorker.register("./service-worker.js").then((registration) => {
+      registration.addEventListener("updatefound", () => {
+        const installingWorker = registration.installing;
+        if (!installingWorker) return;
+        installingWorker.addEventListener("statechange", () => {
+          if (installingWorker.state === "installed" && navigator.serviceWorker.controller) {
+            notify("Hay una actualización de NUKLEO 360 disponible. Refrescando la aplicación…", false);
+            setTimeout(() => {
+              window.location.reload();
+            }, 1500);
+          }
+        });
+      }).catch(() => {});
+    }).catch(() => {
       notify("La aplicación funciona, pero no se pudo activar el modo instalable sin conexión.", true);
     });
   });
 }
+
+const versionBadge = document.createElement("div");
+versionBadge.className = "app-version-badge";
+versionBadge.title = "Versión de NUKLEO 360";
+versionBadge.textContent = `NUKLEO 360 · ${APP_VERSION}`;
+document.body.appendChild(versionBadge);
