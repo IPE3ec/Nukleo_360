@@ -838,8 +838,8 @@ class AlmaHandler(SimpleHTTPRequestHandler):
             except Exception:
                 self.send_json(400, {"error": "El archivo no es base64 válido."})
                 return
-            if len(raw) > 60 * 1024 * 1024:
-                self.send_json(413, {"error": "El archivo supera 60 MB."})
+            if len(raw) > 200 * 1024 * 1024:
+                self.send_json(413, {"error": "El archivo supera 200 MB."})
                 return
             target_dir = Path.home() / "sri_csv"
             target_dir.mkdir(parents=True, exist_ok=True)

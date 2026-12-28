@@ -2113,3 +2113,13 @@ body[data-nucleo-theme="light"] .access-request-role {
 .sql-command-line input[type="file"]::file-selector-button:hover {
   background: #1d4ed8;
 }
+
+/* Selected filename display */
+#sql-selected-file {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 200px;
+  display: inline-block;
+  vertical-align: middle;
+}

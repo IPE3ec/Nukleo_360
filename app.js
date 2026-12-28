@@ -339,6 +339,7 @@ let sqlServerLoading = false;
 let sqlServerError = "";
 let sqlServerStatus = null;
 let sqlImportPending = null;
+let sqlSelectedFileName = "";
 let serverCommandHistory = [];
 let serverPollingTimer = null;
 let rewardsRequestSequence = 0;
@@ -4475,7 +4476,7 @@ function renderSqlServer() {
         <div class="panel-heading"><div><h2>Alimentar base de datos</h2><p>Importa un archivo CSV del padrón SRI (Pichincha, Cotopaxi, Cañar, Bolívar, etc.). Los registros se añaden sin reemplazar los existentes.</p></div></div>
         <div class="server-panel-body">
           <form class="sql-import-form" id="sql-import-form">
-            <div class="server-command-line"><span>Archivo CSV</span><input id="sql-csv-file" type="file" accept=".csv,text/csv" style="flex:1"></div>
+            <div class="server-command-line"><span>Archivo CSV</span><input id="sql-csv-file" type="file" accept=".csv,text/csv" style="flex:1"><span id="sql-selected-file" style="margin-left:10px;font-size:13px;color:#64748b;"></span></div>
             <div class="server-command-line"><span>Modo</span><select id="sql-import-mode" style="flex:1"><option value="append">Añadir (no reemplaza)</option><option value="replace">Reemplazar todo</option></select></div>
             <button class="button button-primary" data-action="sql-import" type="button" ${sqlImportPending ? "disabled" : ""}>${sqlImportPending ? "Importando…" : "Importar padrón CSV"}</button>
           </form>
@@ -5176,6 +5177,7 @@ content.addEventListener("click", async (event) => {
       try {
         sqlImportPending = file.name;
         render();
+        const beforeCount = Number.isFinite(sqlServerStatus?.recordCount) ? sqlServerStatus.recordCount : 0;
         const token = currentUser ? await currentUser.getIdToken() : "";
         const response = await fetch(`${serverControlBaseUrl()}/api/server/import-csv`, {
           method: "POST",
@@ -5191,9 +5193,13 @@ content.addEventListener("click", async (event) => {
         const imported = result?.result?.importedRows ?? 0;
         const input = document.querySelector("#sql-csv-file");
         if (input) input.value = "";
+        sqlSelectedFileName = "";
+        const label = document.querySelector("#sql-selected-file");
+        if (label) label.textContent = "";
         await loadSqlServerStatus();
         const total = Number.isFinite(sqlServerStatus?.recordCount) ? sqlServerStatus.recordCount.toLocaleString() : "—";
-        notify(`Importación terminada: ${imported} registros nuevos · Total en base: ${total}.`, false);
+        const added = sqlServerStatus?.recordCount != null ? (sqlServerStatus.recordCount - beforeCount) : imported;
+        notify(`Importación terminada: ${added} registros agregados · Antes: ${beforeCount.toLocaleString()} · Total en base: ${total}.`, false);
       } catch (error) {
         notify("No se pudo importar el CSV: " + (error && error.message ? error.message : error), true);
       } finally {
@@ -5307,6 +5313,12 @@ content.addEventListener("change", (event) => {
         .catch((error) => notify(`No se pudo agregar el QR: ${error.message}`, true));
     }
     event.target.value = "";
+  } else if (event.target.id === "sql-csv-file") {
+    const [file] = event.target.files;
+    sqlSelectedFileName = file ? file.name : "";
+    const label = document.querySelector("#sql-selected-file");
+    if (label) label.textContent = sqlSelectedFileName ? `Seleccionado: ${escapeHtml(sqlSelectedFileName)}` : "";
+    render();
   } else if (event.target.id === "access-user-status-filter") {
     accessUsersStatusFilter = event.target.value;
     render();
