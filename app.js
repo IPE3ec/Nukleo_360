@@ -4635,10 +4635,10 @@ function renderServers() {
     </div>
     ${serverStatusError ? `<div class="privacy-banner"><span class="privacy-icon">!</span><div><strong>No disponible.</strong> ${escapeHtml(serverStatusError)} Abre NUKLEO 360 desde el servidor local o por Tailscale HTTPS.</div></div>` : ""}
     <section class="stats-grid server-kpis" aria-label="Estado del servidor">
-      <article class="stat-card"><div class="stat-top"><span>Batería</span><span class="stat-icon">▰</span></div><strong class="stat-value">${battery.level != null ? `${battery.level}%` : "No disponible"}</strong><span class="stat-hint">${escapeHtml(battery.status || "desconocido")}${battery.temperature != null ? ` · ${battery.temperature} °C` : ""}</span></article>
-      <article class="stat-card"><div class="stat-top"><span>Temperatura CPU</span><span class="stat-icon">◒</span></div><strong class="stat-value">${cpuTemp != null ? `${cpuTemp} °C` : "—"}</strong><span class="stat-hint">${escapeHtml(cpuTempLabel || "sensores del sistema")}</span></article>
-      <article class="stat-card"><div class="stat-top"><span>Memoria</span><span class="stat-icon">▦</span></div><strong class="stat-value">${memory.used != null && memory.total != null ? `${formatBytes(memory.used * 1024)} / ${formatBytes(memory.total * 1024)}` : "—"}</strong><span class="stat-hint">${memory.available != null ? `${formatBytes(memory.available * 1024)} disponible` : "Memoria del sistema"}</span></article>
-      <article class="stat-card"><div class="stat-top"><span>Almacenamiento</span><span class="stat-icon">◫</span></div><strong class="stat-value">${storage.used != null ? formatBytes(storage.used) : "—"}</strong><span class="stat-hint">${storage.free != null ? `${formatBytes(storage.free)} libre` : "Espacio de Termux"}</span></article>
+      <article class="stat-card server-kpi-card"><div class="stat-top"><span>Batería</span><span class="stat-icon">▰</span></div><strong class="stat-value ${battery.level == null ? "is-empty" : ""}">${battery.level != null ? `${battery.level}%` : "Sin datos"}</strong><span class="stat-hint">${battery.level == null ? "No reportada por Android" : escapeHtml(battery.status || "Estado desconocido")}${battery.temperature != null ? ` · ${battery.temperature} °C` : ""}</span></article>
+      <article class="stat-card server-kpi-card"><div class="stat-top"><span>Temperatura CPU</span><span class="stat-icon">◒</span></div><strong class="stat-value ${cpuTemp == null ? "is-empty" : ""}">${cpuTemp != null ? `${cpuTemp} °C` : "Sin datos"}</strong><span class="stat-hint">${escapeHtml(cpuTempLabel || "Sensores del sistema")}</span></article>
+      <article class="stat-card server-kpi-card"><div class="stat-top"><span>Memoria</span><span class="stat-icon">▦</span></div><strong class="stat-value ${memory.used == null ? "is-empty" : ""}">${memory.used != null && memory.total != null ? `${formatBytes(memory.used * 1024)} / ${formatBytes(memory.total * 1024)}` : "Sin datos"}</strong><span class="stat-hint">${memory.available != null ? `${formatBytes(memory.available * 1024)} disponible` : "Memoria del sistema"}</span></article>
+      <article class="stat-card server-kpi-card"><div class="stat-top"><span>Almacenamiento</span><span class="stat-icon">◫</span></div><strong class="stat-value ${storage.used == null ? "is-empty" : ""}">${storage.used != null ? formatBytes(storage.used) : "Sin datos"}</strong><span class="stat-hint">${storage.free != null ? `${formatBytes(storage.free)} libre` : "Espacio de Termux"}</span></article>
     </section>
     <section class="server-grid">
       <article class="panel server-panel">
@@ -4660,7 +4660,7 @@ function renderServers() {
               [3100, "Registro SRI"],
             ].map(([port, name]) => {
               const active = ports.includes(port);
-              return `<button class="server-port ${active ? "is-active" : ""}" data-action="server-terminal-fill" data-command="curl -I --max-time 3 http://127.0.0.1:${port}/" type="button"><span class="port-dot ${active ? "is-online" : "is-offline"}"></span><strong>${name}</strong><span>${active ? "Activo (puerto ${port})" : "Inactivo"}</span></button>`;
+              return `<button class="server-port ${active ? "is-active" : "is-inactive"}" data-action="server-terminal-fill" data-command="curl -I --max-time 3 http://127.0.0.1:${port}/" type="button"><span class="port-dot ${active ? "is-online" : "is-offline"}"></span><div><strong>${name}</strong><span>${active ? `Activo · puerto ${port}` : `Inactivo · puerto ${port}`}</span></div></button>`;
             }).join("")}
           </div>
         </div>
@@ -4707,7 +4707,7 @@ function renderServers() {
         <div class="panel-heading"><div><h2>Registro SRI (cédulas)</h2><p>Base de datos del padrón SRI de Pichincha en el teléfono.</p></div><span class="status-badge ${registryStatus?.reachable ? "is-online" : ""}">${registryStatus?.reachable ? "Activo" : "Sin datos"}</span></div>
         <div class="server-panel-body">
           <div class="server-info-grid">
-            <div><span>Estado</span><strong>${registryStatus?.reachable ? "Conectado (puerto 3100)" : (registryStatus?.error ? escapeHtml(registryStatus.error) : "No disponible")}</strong></div>
+            <div><span>Estado</span><strong>${registryStatus?.reachable ? "Conectado (puerto 3100)" : "Base de datos desconectada"}</strong></div>
             <div><span>Health</span><strong>${registryStatus?.reachable ? "OK" : "—"}</strong></div>
           </div>
           <p class="dashboard-empty">Para importar padrón SRI usa la sección SQL Server.</p>

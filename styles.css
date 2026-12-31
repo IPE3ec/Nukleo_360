@@ -1383,6 +1383,18 @@ body[data-role-theme="client"] .client-rewards-history li strong { color: #24314
 body[data-role-theme="client"] .client-rewards-history li small { color: #465466; }
  
 .server-kpis { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.server-kpi-card {
+  min-height: 118px;
+  box-shadow: 0 10px 28px rgba(0, 0, 0, .12);
+}
+.server-kpi-card .stat-value {
+  font-size: 23px;
+  letter-spacing: -.02em;
+}
+.server-kpi-card .stat-value.is-empty {
+  color: var(--muted);
+  font-size: 18px;
+}
 .server-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -1407,23 +1419,49 @@ body[data-role-theme="client"] .client-rewards-history li small { color: #465466
 .server-info-grid span { color: var(--muted); font-size: 10px; }
 .server-info-grid strong { overflow-wrap: anywhere; font-size: 12px; }
 .server-port-list {
-  display: flex;
-  flex-wrap: wrap;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 8px;
 }
 .server-port {
-  display: grid;
-  min-width: 92px;
-  gap: 3px;
-  padding: 9px 10px;
-  border: 1px solid rgba(103,215,165,.18);
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 9px;
+  padding: 10px 11px;
+  border: 1px solid rgba(112,151,163,.16);
   border-radius: 10px;
-  background: rgba(103,215,165,.06);
+  background: rgba(255,255,255,.025);
   color: var(--text);
   text-align: left;
 }
-.server-port strong { color: #67d7a5; }
+.server-port.is-active {
+  border-color: rgba(103,215,165,.28);
+  background: rgba(103,215,165,.07);
+}
+.server-port.is-inactive {
+  border-color: rgba(112,151,163,.12);
+  background: rgba(112,151,163,.025);
+}
+.server-port div { display: grid; min-width: 0; gap: 3px; }
+.server-port strong { overflow-wrap: anywhere; color: var(--text); font-size: 11px; }
+.server-port.is-active strong { color: #67d7a5; }
 .server-port span { color: var(--muted); font-size: 9px; }
+.port-dot {
+  width: 8px;
+  height: 8px;
+  flex: 0 0 auto;
+  border-radius: 50%;
+  box-shadow: 0 0 0 4px rgba(112,151,163,.08);
+}
+.port-dot.is-online {
+  background: #67d7a5;
+  box-shadow: 0 0 0 4px rgba(103,215,165,.10);
+}
+.port-dot.is-offline {
+  background: #8a9aa1;
+  box-shadow: 0 0 0 4px rgba(112,151,163,.06);
+}
 .server-action-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -1570,6 +1608,7 @@ body[data-role-theme="client"] .client-rewards-history li small { color: #465466
 @media (max-width: 720px) {
   .server-kpis { grid-template-columns: repeat(2, minmax(0,1fr)); }
   .server-info-grid { grid-template-columns: 1fr; }
+  .server-port-list { grid-template-columns: 1fr; }
   .server-action-grid { grid-template-columns: 1fr; }
   .server-terminal-form { grid-template-columns: 1fr; }
   .server-terminal-form .button { width: 100%; }
